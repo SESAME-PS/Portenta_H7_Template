@@ -45,7 +45,7 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   FLASH   (rx)  : ORIGIN = 0x08100000, LENGTH = 1024K   /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
-  RAM     (xrw) : ORIGIN = 0x24080000, LENGTH = 480K    /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */ 
+  RAM     (xrw) : ORIGIN = 0x24008000, LENGTH = 480K    /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */ 
   RAM_S3     (xrw) : ORIGIN = 0x30040000, LENGTH = 32K     /* This includes SRAM3 */
   RAM_ADC (xrw) : ORIGIN = 0x30000000, LENGTH = 256K    /* This includes SRAM1 and SRAM2 */
 }

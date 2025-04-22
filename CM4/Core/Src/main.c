@@ -97,6 +97,14 @@ int main(void)
   /* USER CODE END 1 */
 
 /* USER CODE BEGIN Boot_Mode_Sequence_1 */
+  // set the address of the Vector Table if M4 core is booting from RAM
+#if defined (CM4_BOOT_RAM)
+  #pragma message "CM4 booting from RAM, set it up correctly"
+  /* change the pointer of the vector table to RAM */
+  SCB->VTOR = D2_SRAM3_BASE;
+#else
+  #pragma message "CM4 booting from FLASH, nothing to change"
+#endif
   /*HW semaphore Clock enable*/
   __HAL_RCC_HSEM_CLK_ENABLE();
   /* Activate HSEM notification for Cortex-M4*/
@@ -107,8 +115,11 @@ int main(void)
   */
   HAL_PWREx_ClearPendingEvent();
   HAL_PWREx_EnterSTOPMode(PWR_MAINREGULATOR_ON, PWR_STOPENTRY_WFE, PWR_D2_DOMAIN);
+
   /* Clear HSEM flag */
   __HAL_HSEM_CLEAR_FLAG(__HAL_HSEM_SEMID_TO_MASK(HSEM_ID_0));
+  /* Deactivate HSEM notification for Cortex-M4*/
+  HAL_HSEM_DeactivateNotification(__HAL_HSEM_SEMID_TO_MASK(HSEM_ID_0));
 
 /* USER CODE END Boot_Mode_Sequence_1 */
   /* MCU Configuration--------------------------------------------------------*/
@@ -130,6 +141,9 @@ int main(void)
   MX_FMC_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+
+  // wait for perephirals to properly start
+  HAL_Delay(1);
 
   /* Enable USB PHY pin */
   __HAL_RCC_GPIOJ_CLK_ENABLE();
@@ -186,6 +200,9 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  HAL_GPIO_TogglePin(LED_R_GPIO_Port, LED_R_Pin);
+    HAL_GPIO_TogglePin(LED_G_GPIO_Port, LED_G_Pin);
+	  HAL_Delay(200);
   }
   /* USER CODE END 3 */
 }

@@ -88,7 +88,12 @@ void NMI_Handler(void)
 void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
+	volatile uint32_t hfsr = SCB->HFSR;    // Hard Fault Status Register
+	volatile uint32_t cfsr = SCB->CFSR;    // Configurable Fault Status Register
+	volatile uint32_t mmfar = SCB->MMFAR;  // MemManage Fault Address Register
+	volatile uint32_t bfar = SCB->BFAR;    // Bus Fault Address Register
 
+	__asm("BKPT #0");  // Break into debugger
   /* USER CODE END HardFault_IRQn 0 */
   while (1)
   {

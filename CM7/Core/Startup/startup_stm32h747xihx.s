@@ -95,6 +95,19 @@ LoopFillZerobss:
   cmp r2, r4
   bcc FillZerobss
 
+/* Copy ITCM code from Flash to ITCM */
+  ldr r0, =_sitcm     /* Destination address in ITCM */
+  ldr r1, =_eitcm     /* End of ITCM address */
+  ldr r2, =_siitcm    /* Source address in Flash */
+  
+LoopCopyITCMInit:
+  cmp r0, r1          /* Check if we reached the end */
+  beq DoneITCMInit    /* Exit if done */
+  ldr r3, [r2], #4    /* Load from Flash, increment source */
+  str r3, [r0], #4    /* Store to ITCM, increment destination */
+  b LoopCopyITCMInit
+DoneITCMInit:
+
 /* Call static constructors */
     bl __libc_init_array
 /* Call the application's entry point.*/

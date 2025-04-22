@@ -85,7 +85,7 @@ SECTIONS
   /* use the 64K ITCM RAM for fast code execution */
   /* used by the startup to initialize data */
   _siitcm = LOADADDR(ITCM);
-  ITCM (NOLOAD) : 
+  ITCM : 
   {
     . = ALIGN(4);
     _sitcm = .;        		/* create a global symbol at data start */

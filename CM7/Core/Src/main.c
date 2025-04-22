@@ -256,7 +256,7 @@ int main(void)
   /* Copy CM4 code from Flash to D2_SRAM3 memory*/
   // first SRAM3 should be clocked from m7 and not with Domain 2
   __HAL_RCC_D2SRAM3_CLK_ENABLE();
-  memcpy((void *)D2_SRAM3_BASE,  &cm4_code_start, 0x6000);
+  // memcpy((void *)D2_SRAM3_BASE,  &cm4_code_start, 0x6000);
 
   #if defined (CM4_BOOT_RAM)
     #pragma message "CM4 booting from RAM, set it up correctly"
@@ -274,7 +274,7 @@ int main(void)
 /* USER CODE END Boot_Mode_Sequence_0 */
 
   /* MPU Configuration--------------------------------------------------------*/
-  MPU_Config();
+  // MPU_Config();
 
 /* USER CODE BEGIN Boot_Mode_Sequence_1 */
   
@@ -290,7 +290,7 @@ int main(void)
   #endif
 
   /* Wait until CPU2 boots and enters in sleep mode*/
-  for (uint32_t i = 0; i<20000000; i++)
+  for (uint32_t i = 0; i<1000000; i++)
   {
     __NOP();
   }
@@ -333,6 +333,11 @@ while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) && (timeout-- > 0));
 if ( timeout < 0 )
 {
 Error_Handler();
+}
+/* Wait until CPU2 fully wakes up from sleep mode */
+for (uint32_t i = 0; i<1000000; i++)
+{
+  __NOP();
 }
 /* USER CODE END Boot_Mode_Sequence_2 */
 
