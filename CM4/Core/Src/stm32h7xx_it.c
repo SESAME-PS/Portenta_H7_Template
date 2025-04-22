@@ -92,7 +92,7 @@ void HardFault_Handler(void)
 	volatile uint32_t bfar = SCB->BFAR;    // Bus Fault Address Register
 
 	__asm("BKPT #0");  // Break into debugger
-	/* USER CODE END HardFault_IRQn 0 */
+  /* USER CODE END HardFault_IRQn 0 */
   while (1)
   {
     /* USER CODE BEGIN W1_HardFault_IRQn 0 */

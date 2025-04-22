@@ -57,7 +57,7 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define LED_B_Pin GPIO_PIN_5
+#define LED_B_Pin GPIO_PIN_7
 #define LED_B_GPIO_Port GPIOK
 #define ADC_BUSY_Pin GPIO_PIN_8
 #define ADC_BUSY_GPIO_Port GPIOA

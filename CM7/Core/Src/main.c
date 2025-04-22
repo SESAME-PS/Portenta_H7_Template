@@ -274,7 +274,7 @@ int main(void)
 /* USER CODE END Boot_Mode_Sequence_0 */
 
   /* MPU Configuration--------------------------------------------------------*/
-  // MPU_Config();
+  MPU_Config();
 
 /* USER CODE BEGIN Boot_Mode_Sequence_1 */
   
@@ -362,6 +362,7 @@ for (uint32_t i = 0; i<1000000; i++)
   while (1)
   {
     /* USER CODE END WHILE */
+
     /* USER CODE BEGIN 3 */
 	  HAL_GPIO_TogglePin(LED_B_GPIO_Port, LED_B_Pin);
 	  HAL_Delay(500);
@@ -442,6 +443,16 @@ void MPU_Config(void)
   HAL_MPU_Disable();
 
   /** Initializes and configures the Region and the memory to be protected
+   * SubRegionDisable corresponds to one sub-region:
+   * 0x87 in binary = 1000 0111
+   * Sub-regions 0, 1, 2 (bits 0-2) are disabled (not affected by this configuration), these are internal memory and perepherals
+   * Sub-regions 3, 4, 5, 6 (bits 3-6) are enabled (affected by this configuration), these are external memory regions
+   * Sub-region 7 (bit 7) is disabled (not affected by this configuration), this is vendor system/device memory
+   * Region size is 4GB
+   * Region base address is 0x00000000
+   * Region is enabled with no access permission (no access to any memory region)
+   * Region is shareable and not cacheable and not bufferable
+   * Instruction access is disabled
   */
   MPU_InitStruct.Enable = MPU_REGION_ENABLE;
   MPU_InitStruct.Number = MPU_REGION_NUMBER0;
