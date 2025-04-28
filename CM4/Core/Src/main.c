@@ -27,10 +27,30 @@
 /* USER CODE BEGIN Includes */
 #include <stdbool.h>
 
+#include "application_commands.h"
+#include "LED.h"
+#include "console.h"
+
+#include "machine.h"
+#include "logger.h"
+#include "supervisor.h"
+#include "regulator.h"
+#include "ps.h"
+#include "FreeRTOSTimer.h"
+#include "TCPIP.h"
+#include "parameters.h"
+#include "registers.h"
 #include "application_config.h"
+#include "ADC.h"
+#include "firmware.h"
+
+#include "usb_device.h"
+#include "application_config.h"
+
 
 #include "FreeRTOS.h"
 #include "task.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -143,7 +163,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   // wait for perephirals to properly start
-  HAL_Delay(1);
+  HAL_Delay(10);
 
   /* Enable USB PHY pin */
   __HAL_RCC_GPIOJ_CLK_ENABLE();
@@ -157,6 +177,8 @@ int main(void)
   HAL_GPIO_WritePin(GPIOJ, GPIO_PIN_4, 0);
   HAL_Delay(10);
   HAL_GPIO_WritePin(GPIOJ, GPIO_PIN_4, 1);
+  // wait for USB PHY to properly start
+  HAL_Delay(10);
 
   // Must be called only after 3.1V power supply has setlled and the PJ_4 is pulled high
   MX_USB_DEVICE_Init();
@@ -190,6 +212,28 @@ int main(void)
   strcat(SYNTAX_ERROR.string,                 SYNTAX_ERROR_REPLY_STRING);
   PARAMETERS_ERROR.val                      = PARAMETERS_ERROR_REPLY_VAL;
   strcat(PARAMETERS_ERROR.string,             PARAMETERS_ERROR_REPLSTRING);
+
+  // initialize parameters and read them from Flash, must be done before any application code
+  init_Parameters();
+
+  // initialize registers from parameters, must be done before any application code
+  init_Registers();
+
+  // Initialize FreeRTOS+TCP
+  TCPIP_init();
+  
+  // Register user defined CLI commands
+  vRegisterApplicationCLICommands();
+
+  // Task for toggling LED periodically
+  task_app_led_create();
+  // start Tasks to handle USB serial link
+  usb_uart_start();
+
+  /* Start scheduler */
+  vTaskStartScheduler();
+
+  /* We should never get here as control is now taken by the scheduler */
 
   /* USER CODE END 2 */
 

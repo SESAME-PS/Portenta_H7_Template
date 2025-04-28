@@ -8694,3 +8694,15 @@ void vTaskResetState( void )
     #endif /* #if ( configGENERATE_RUN_TIME_STATS == 1 ) */
 }
 /*-----------------------------------------------------------*/
+
+// Added by sofian
+unsigned portBASE_TYPE pxGetCurrentTaskNumber( void )
+{
+unsigned portBASE_TYPE uxNumber;
+
+    portENTER_CRITICAL();
+        uxNumber = pxCurrentTCB->uxTCBNumber;
+    portEXIT_CRITICAL();
+
+    return uxNumber;
+}

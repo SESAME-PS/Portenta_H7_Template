@@ -138,11 +138,11 @@ g_pfnVectors:
   .word  0
   .word  0
   .word  0
-  .word  SVC_Handler
+  .word  vPortSVCHandler /* FreeRTOS SVC_Handler */
   .word  DebugMon_Handler
   .word  0
-  .word  PendSV_Handler
-  .word  SysTick_Handler
+  .word  xPortPendSVHandler /* FreeRTOS Pend SVC_Handler */
+  .word  xPortSysTickHandler /* Freertos SysTick_Handler */
 
   /* External Interrupts */
   .word     WWDG_IRQHandler                   /* Window WatchDog Interrupt ( wwdg1_it, wwdg2_it) */

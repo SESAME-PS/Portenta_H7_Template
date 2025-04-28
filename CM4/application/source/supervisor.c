@@ -1,0 +1,299 @@
+/*
+ * supervisor.c
+ * 
+ * supervisor task for monitoring the different interlocks of the power supplies.
+ * 
+ * Created: 14/03/2021 02:00:58 PM
+ *  Author: skjafar
+ */ 
+
+
+#include "supervisor.h"
+
+/* Standard includes. */
+#include <stdint.h>
+
+/* FreeRTOS includes. */
+#include "FreeRTOS.h"
+#include "task.h"
+
+/* FreeRTOS+CLI includes. */
+#include "FreeRTOS_CLI.h"
+
+/* app includes. */
+#include "application_config.h"
+#include "application_pins.h"
+
+#include "ADC.h"
+#include "machine.h"
+#include "LED.h"
+
+#include "registers.h"
+
+// Task handle
+TaskHandle_t        xCreatedSupervisorTask;
+
+/*
+ * The task handling the ADC supervisor
+ */
+static void prvSupervisorTask( void *pvParameters );
+
+static void supervisorResetAction(void)
+{
+    if ( (REGS.SUPERVISOR_STATE == supervisor_state_INTERLOCK) || 
+         (REGS.SUPERVISOR_STATE == supervisor_state_UNDEFINED) )
+    {
+        REGS.INTERLOCKS         = NO_INTERLOCKS;
+        REGS.FIRST_INTERLOCK    = NO_INTERLOCKS;
+        REGS.SECOND_INTERLOCK   = NO_INTERLOCKS;
+        REGS.WARNINGS           = NO_WARNINGS;
+
+        // give time for the power supplies to reset
+        vTaskDelay(portTICK_PERIOD_MS * 50);
+        
+        REGS.SUPERVISOR_STATE   = supervisor_state_ON;
+
+        // Remove Interlock on LED2
+        task_app_led_set_delay(LED2_INDEX, LED_STARTUP_PERIOD_0_MS, LED_STARTUP_PERIOD_1_MS);
+    }
+    else
+    {
+        // reset command only resets warning when not interlocked
+        REGS.WARNINGS = NO_WARNINGS;
+    }
+}
+
+/*
+ * Set interlock order
+ */
+void storeInterlockOrder(uint32_t interlock )
+{
+    if (REGS.FIRST_INTERLOCK == NO_INTERLOCKS)
+    {
+        REGS.FIRST_INTERLOCK = (interlock & REGS.INTERLOCKS_MASK);
+    }
+    else if ( (REGS.SECOND_INTERLOCK == NO_INTERLOCKS) && (REGS.FIRST_INTERLOCK != interlock) )
+    {
+        REGS.SECOND_INTERLOCK = (interlock & REGS.INTERLOCKS_MASK);
+    }
+}
+
+static void readInputs(void)
+{    
+    // read inputs to register
+
+    if (get_pin(PS_FLT_MON))
+        set_bit(REGS.DIG_INPUTS,    PS_FLT_MON_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  PS_FLT_MON_BIT);
+    if (get_pin(PS_INTERLOCK_MON))
+        set_bit(REGS.DIG_INPUTS,    PS_INTERLOCK_MON_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  PS_INTERLOCK_MON_BIT);
+    if (get_pin(PS_MAINS_MON))
+        set_bit(REGS.DIG_INPUTS,    PS_MAINS_MON_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  PS_MAINS_MON_BIT);
+    if (get_pin(PS_CC_CV_MON))
+        set_bit(REGS.DIG_INPUTS,    PS_CC_CV_MON_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  PS_CC_CV_MON_BIT);
+    if (get_pin(PS_ON_MON))
+        set_bit(REGS.DIG_INPUTS,    PS_ON_MON_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  PS_ON_MON_BIT);
+
+    if (get_pin(VAC_INTERLOCK))
+        set_bit(REGS.DIG_INPUTS,    VAC_INTERLOCK_BIT);
+    else
+        unset_bit(REGS.DIG_INPUTS,  VAC_INTERLOCK_BIT);
+}
+
+static void checkInterlocks(void)
+{
+    if ( (REGS.SUPERVISOR_STATE == supervisor_state_ON) || 
+         (REGS.SUPERVISOR_STATE == supervisor_state_INTERLOCK) )
+    {
+        // external interlock
+        if (!get_pin(VAC_INTERLOCK))
+        {
+            setInterlock(EXTERNAL_INTERLOCK_BIT);
+        }
+
+        // PS Fault Monitor interlock
+        if (!get_pin(PS_FLT_MON))
+        {    
+            setInterlock(PS_PS_FAULT_INTERLOCK_BIT);
+        }
+
+        // PS current interloick
+        if (REGS.I_PS_MEAS > REGS.I_PS_INTERLOCK_VAL)
+        {
+            setInterlock(I_PS_INTERLOCK_BIT);
+        }
+        // ps voltage interlock
+        if (REGS.V_PS_MEAS > REGS.V_PS_INTERLOCK_VAL)
+        {
+            setInterlock(V_PS_INTERLOCK_BIT);
+        }
+        // gun current interlock (is this needed?)
+        if (REGS.I_GUN_MEAS > REGS.I_GUN_INTERLOCK_VAL)
+        {
+            setInterlock(I_GUN_INTERLOCK_BIT);
+        }
+        // resistance interlock only when filament PS is on
+        if ( ( (REGS.RESISTANCE > REGS.RESISTANCE_HIGH_INTERLOCK_VAL) ||
+                (REGS.RESISTANCE < REGS.RESISTANCE_LOW_INTERLOCK_VAL) ) && 
+                (REGS.PS_STATE == ps_state_ON) )
+        {
+            setInterlock(RESISTANCE_INTERLOCK_BIT);
+        }
+
+        // check for Standby emission interlock
+        if ( ( (REGS.REGULATOR_STATE == regulator_state_STANDBY) || 
+                (REGS.REGULATOR_STATE == regulator_state_RAMPINGUP) ||
+                (REGS.REGULATOR_STATE == regulator_state_RAMPINGDN) ) &&
+                (REGS.I_PS_MEAS >= REGS.STANDBY_EMISSION_INTERLOCK_VAL) )
+        {
+            setInterlock(STANDBY_EMISSION_INTERLOCK_BIT);
+        }
+
+        // processing interlocks
+        if ( (REGS.INTERLOCKS) && (REGS.SUPERVISOR_STATE == supervisor_state_ON) )
+        {
+            REGS.SUPERVISOR_STATE = supervisor_state_INTERLOCK;
+//            xTaskNotify(xCreatedMachineTask , machine_message_INTERLOCK  , eSetValueWithOverwrite);
+
+            // show Interlock on LED2
+            task_app_led_set_delay(LED2_INDEX, LED_INTERLOCK_PERIOD_0_MS, LED_INTERLOCK_PERIOD_1_MS);
+        }
+    }
+}
+
+#if (TESTING == 1)
+    static supervisorTestingAction(void)
+    {
+        // setting DAC values directly for testing purposes only
+        for (uint32_t i = 0; i < (sizeof(REGS.DAC_SETPOINT) / 4); i++)
+        {
+            if (REGS.DAC_SETPOINT[i] != DAC_setpoint_previous[i])
+            {
+                write_DAC(i, REGS.DAC_SETPOINT[i] * DAC_BIT_RESOLUTION);
+                DAC_setpoint_previous[i] = REGS.DAC_SETPOINT[i];
+            }    
+        }
+
+        set_pin(PS_OFF_CTRL, REGS.DIG_OUTPUTS & (1 << 8));
+        set_pin(PS_ON_CTRL, REGS.DIG_OUTPUTS & (1 << 9));
+        set_pin(PS_INHBT_CTRL, REGS.DIG_OUTPUTS & (1 << 10));
+        set_pin(PS_REMOTE_CTRL, REGS.DIG_OUTPUTS & (1 << 11));
+        set_pin(PS_INTERLOCK_CTRL, REGS.DIG_OUTPUTS & (1 << 12));
+
+        #if (ENABLE_CAL == 0)
+            set_pin(ADC_CAL, REGS.DIG_OUTPUTS & (1 << 16));
+            set_pin(ADC_3V_GND, REGS.DIG_OUTPUTS & (1 << 17));
+        #endif
+    }
+#endif
+
+void setInterlock( uint32_t interlock)
+{
+    set_bit(REGS.INTERLOCKS, (interlock & REGS.INTERLOCKS_MASK));
+    storeInterlockOrder(interlock);
+}
+
+void task_app_supervisor_create(void)
+{
+    /* Create the task that handles the CLI. */
+    if (xTaskCreate(prvSupervisorTask, SUPERVISOR_TASK_NAME, SUPERVISOR_TASK_STACK_SIZE, NULL, SUPERVISOR_TASK_PRIORITY, &xCreatedSupervisorTask)
+        != pdPASS) {
+        while (1) {
+            ;
+        }
+    }
+}
+
+/*
+ * The task handling the system supervisor
+ */
+static void prvSupervisorTask( void *pvParameters )
+{
+    /* this is to get around compiler complaining about improper type of variable 
+     * complain from xTaskNotifyWait */
+    union {
+    uint32_t                xReceived_message;
+    supervisor_message_t    Received_message;
+    } message;
+    
+    #if (TESTING == 1)
+    // storing praviously set DAC values;
+    float   DAC_setpoint_previous[4];
+    #endif
+
+    // initialize state to IDLE
+    REGS.SUPERVISOR_STATE    = supervisor_state_UNDEFINED;
+    REGS.INTERLOCKS          = NO_INTERLOCKS;
+
+    for( ;; )
+    {
+        // wait for a command message
+        xTaskMessageWait(&(message.xReceived_message));
+
+        switch (message.Received_message)
+        {
+            case supervisor_message_RESET:
+                supervisorResetAction();
+                break;
+            case supervisor_message_SOFT_INTERLOCK:
+                setInterlock(SOFT_INTERLOCK_BIT);
+                break;
+            case supervisor_message_POLL:
+                
+                for (uint32_t i = 0; i < ADC_CHANNELS; i++)
+                {
+                    REGS.ADC[i] = read_ADC(i, 1);
+                }
+
+                REGS.I_PS_MEAS    = read_I_ps();
+                REGS.V_PS_MEAS    = read_V_ps();
+                
+                #if (TESTING == 1)
+                    supervisorTestingAction();
+                #endif
+                
+                readInputs();
+                
+                checkInterlocks();
+
+                break;
+            default:
+                break;
+        }
+    }
+}
+/*-----------------------------------------------------------*/
+
+supervisor_state_t get_supervisor_state(void)
+{
+    return REGS.SUPERVISOR_STATE;
+}
+
+const char * get_supervisor_state_string(void)
+{
+    switch (REGS.SUPERVISOR_STATE)
+    {
+        case supervisor_state_ON:
+            return "ON";
+            break;
+        case supervisor_state_INTERLOCK:
+			return "INTERLOCK";
+			break;
+		case supervisor_state_UNDEFINED:
+            return "UNDEFINED";
+            break;
+        default:
+            // should not be reached
+            return "";
+            break;
+    }
+}

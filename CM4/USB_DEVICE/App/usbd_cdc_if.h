@@ -94,7 +94,11 @@
 extern USBD_CDC_ItfTypeDef USBD_Interface_fops_HS;
 
 /* USER CODE BEGIN EXPORTED_VARIABLES */
-
+typedef struct
+{
+  char      inputChar;
+  uint16_t  len;
+}usbd_cdc_input_char_t;
 /* USER CODE END EXPORTED_VARIABLES */
 
 /**

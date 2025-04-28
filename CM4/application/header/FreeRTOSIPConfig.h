@@ -571,6 +571,10 @@ number of messages that can be buffered at any one time. */
 
 #define ipconfigTCP_MEM_STATS_MAX_ALLOCATION	64
 
+// TODO: Remove this later, this is only to enable the old code to compile
+#define ipconfigIPv4_BACKWARD_COMPATIBLE 1
+#define ipconfigCOMPATIBLE_WITH_SINGLE 1
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

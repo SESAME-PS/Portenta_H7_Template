@@ -1,0 +1,567 @@
+/*
+ * application_commands.c
+ *
+ * Created: 11/8/2018 10:37:30 AM
+ *  Author: Sofian.jafar
+ */ 
+
+
+#include "application_commands.h"
+
+
+/* Standard includes. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* FreeRTOS includes. */
+#include "FreeRTOS.h"
+#include "task.h"
+
+/* FreeRTOS+CLI includes. */
+#include "FreeRTOS_CLI.h"
+
+#include "application_config.h"
+#include "parameters.h"
+#include "ADC.h"
+#include "machine.h"
+#include "logger.h"
+#include "regulator.h"
+#include "supervisor.h"
+#include "ps.h"
+#include "registers.h"
+#include "taskstats.h"
+#include "main.h"
+
+#include "printf.h"
+
+#include "stdbool.h"
+
+// variables required for deciding which interface has the control of the system
+volatile uint32_t controllingTaskNumber;
+volatile uint32_t USBTaskNumber;
+volatile uint32_t TCPDatastreamTaskNumber;
+volatile uint32_t UDPDatastreamTaskNumber;
+volatile uint32_t TCP_CLITaskNumber;
+
+/*************************************
+    CLI commands callback functions
+ ************************************/
+/*
+ * sends a command to the systems.
+ */
+static BaseType_t prvSYS_Command( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*
+ * sets the current interface in control.
+ */
+static BaseType_t prvControl_Command( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*
+ * Implements the ADCRead command.
+ */
+static BaseType_t prvADCReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*
+ * Implements the firmware reset command.
+ */
+static BaseType_t prvFirmwareResetCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*
+ * Implements the general status read command.
+ */
+static BaseType_t prvGeneralStateReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*
+ * Implements the general status read command with string output.
+ */
+static BaseType_t prvGeneralStateReadStringCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString );
+
+/*************************************
+        CLI commands structures
+ ************************************/
+/* Structure that defines the "SYS:COM <VALUE>" command line command. */
+static const   CLI_Command_Definition_t SetCommand =
+{
+    "SYS:COM",
+    "\r\nSYS:COM <VALUE> :\r\n Send a command to the power supply.\r\n",
+    prvSYS_Command, /* The function to run. */
+    1 /* one parameters expected. */
+};
+
+/* Structure that defines the "CONTROL" command line command. */
+static const   CLI_Command_Definition_t ControlCommand =
+{
+    "CONTROL",
+    "\r\nCONTROL :\r\n Sets the current interface as the interface in control.\r\n",
+    prvControl_Command, /* The function to run. */
+    0 /* one parameters expected. */
+};
+
+/* Structure that defines the "ADC:R" command line command.  This
+reads the ADC value directly. */
+static const CLI_Command_Definition_t ADCRead =
+{
+    "ADC:R",
+    "\r\nADC:R <CH> :\r\n Reads the 16bit ADC value of <CH> in decimal. [0 - 4048]\r\n",
+    prvADCReadCommand, /* The function to run. */
+    1 /* One parameters is expected, which can take any value. */
+};
+
+/* Structure that defines the "DACWrite" command line command.  This
+sends a new value to the DAC stream using appropriate function. [0 - 4048] */
+static const CLI_Command_Definition_t FirmwareReset =
+{
+    "FIRMWARE:RESET",
+    "\r\nFIRMWARE:RESET :\r\n Reset firmware and reload new parameters from flash\r\n",
+    prvFirmwareResetCommand, /* The function to run. */
+    0 /* No parameters are expected. */
+};
+
+/* Structure that defines the "STATE:GENERAL" command line command.  This
+combines states of al tasks in one hex value. */
+static const CLI_Command_Definition_t GeneralStateRead =
+{
+    "STATE:GENERAL",
+    "\r\nSTATE:GENERAL :\r\n Get a hex number representing the status of the power supply.\r\n",
+    prvGeneralStateReadCommand, /* The function to run. */
+    0 /* No parameters are expected. */
+};
+
+/* Structure that defines the "STATE:GENERAL" command line command.  This
+combines states of al tasks in one hex value. */
+static const CLI_Command_Definition_t GeneralStateReadString =
+{
+    "STATE:GENERAL:S",
+    "\r\nSTATE:GENERAL:S :\r\n Get string status of the power supply tasks.\r\n",
+    prvGeneralStateReadStringCommand, /* The function to run. */
+    0 /* No parameters are expected. */
+};
+
+void vRegisterApplicationCLICommands( void )
+{
+    /* Register all the command line commands defined immediately above. */
+    FreeRTOS_CLIRegisterCommand( &SetCommand );
+    FreeRTOS_CLIRegisterCommand( &ControlCommand );
+    FreeRTOS_CLIRegisterCommand( &ADCRead );
+    FreeRTOS_CLIRegisterCommand( &FirmwareReset );
+    FreeRTOS_CLIRegisterCommand( &GeneralStateRead );
+    FreeRTOS_CLIRegisterCommand( &GeneralStateReadString );
+    vRegisterTaskStats_CLICommands();
+}
+/*-----------------------------------------------------------*/
+
+// The functions for sending a command to the system
+static BaseType_t prvSYS_Command( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{
+    char            *pcCommand, *pcValue;
+    BaseType_t      xParameterStringLength;
+    uint32_t        value;
+    sys_command_t   command;
+    reply_t         reply;
+
+    // Obtain the command value.
+    pcValue = ( char * ) FreeRTOS_CLIGetParameter
+                                    (
+                                        pcCommandString,  /* The command string itself. */
+                                        2,      /* Return the second parameter. */
+                                        &xParameterStringLength /* Store the parameter string length. */
+                                    );    
+    if( pcValue == NULL )
+    {
+        /* The value was not specified, so default it to 0 (don't care). */
+        value = 0;
+    }
+    else
+    {
+        value = atoi(pcValue);
+    }
+    
+    // Obtain the command.
+    pcCommand = ( char * ) FreeRTOS_CLIGetParameter
+                                    (
+                                        pcCommandString,  /* The command string itself. */
+                                        1,      /* Return the first parameter. */
+                                        &xParameterStringLength /* Store the parameter string length. */
+                                    );
+
+    /* Sanity check something was returned. */
+    configASSERT( pcCommand );
+    /* Terminate the string. */
+    pcCommand[ xParameterStringLength ] = 0x00;
+    
+    command = (sys_command_t) atoi(pcCommand);
+    
+    processSysCommand(command, value, &reply);    
+
+    strcat( pcWriteBuffer, reply.string);
+
+    return pdFALSE;
+}
+
+// The functions for taking control of the system
+static BaseType_t prvControl_Command( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{    
+    if ( !processControlInterfaceCommand() )
+    {
+        strcat( pcWriteBuffer, CONTROL_INTERFACE_ERROR.string);
+        return pdFALSE;
+    }
+    
+    strcat( pcWriteBuffer, CONTROL_INTERFACE_OK.string);
+
+    return pdFALSE;
+}
+
+// use later to implement direct ADC access
+static BaseType_t prvADCReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{
+    /* Remove compile time warnings about unused parameters, and check the
+    write buffer is not NULL.  NOTE - for simplicity, this example assumes the
+    write buffer length is adequate, so does not check for buffer overflows. */
+    ( void ) pcCommandString;
+    ( void ) xWriteBufferLen;
+    uint16_t    channel;
+    float       ADC_Voltage = 0;
+    
+    configASSERT( pcWriteBuffer );
+
+    char *pcParameter;
+    BaseType_t xParameterStringLength;
+    
+    pcParameter = ( char * ) FreeRTOS_CLIGetParameter(pcCommandString,         /* The command string itself. */
+                                           1,                       /* Return the next parameter. */
+                                           &xParameterStringLength  /* Store the parameter string length. */
+                                          );
+    
+    // Terminate char array
+    pcParameter[ xParameterStringLength ] = 0x00;
+
+    channel = strtod(pcParameter, NULL);
+
+    if ( (channel == 0) || (channel > ADC_CHANNELS) )
+    {
+        strcat( pcWriteBuffer, ADDRESS_OUT_OF_RANGE_ERROR.string);
+        return pdFALSE;
+    }
+    
+    ADC_Voltage = read_ADC(channel, 1);
+
+    sprintf(pcWriteBuffer, "%f\n\r", ADC_Voltage);
+
+    /* There is no more data to return after this single string, so return
+    pdFALSE. */
+    return pdFALSE;
+}
+
+// Implement Firmware reset command
+static BaseType_t prvFirmwareResetCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{
+    /* Remove compile time warnings about unused parameters, and check the
+    write buffer is not NULL.  NOTE - for simplicity, this example assumes the
+    write buffer length is adequate, so does not check for buffer overflows. */
+    ( void ) pcCommandString;
+    ( void ) xWriteBufferLen;
+    configASSERT( pcWriteBuffer );
+    
+    FLASH_OBProgramInitTypeDef OBInit;
+    
+    HAL_FLASH_OB_Unlock();
+
+    /* Get the Dual boot configuration status */
+    HAL_FLASHEx_OBGetConfig(&OBInit);
+
+    /* Get FLASH_WRP_SECTORS write protection status */
+    OBInit.Banks     = FLASH_BANK_1;
+    HAL_FLASHEx_OBGetConfig(&OBInit);
+
+    /* Check Swap FLASH banks  status */
+    if ((OBInit.USERConfig & OB_SWAP_BANK_ENABLE) == OB_SWAP_BANK_DISABLE)
+    {
+        /*Swap to bank2 */
+        /*Set OB SWAP_BANK_OPT to swap Bank2*/
+        OBInit.OptionType = OPTIONBYTE_USER;
+        OBInit.USERType   = OB_USER_SWAP_BANK;
+        OBInit.USERConfig = OB_SWAP_BANK_ENABLE;
+        // HAL_FLASHEx_OBProgram(&OBInit);
+
+        /* Launch Option bytes loading */
+        // HAL_FLASH_OB_Launch();
+
+        /*
+        as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
+        Instruction cache must be invalidated after bank switching to ensure that
+        CPU will fetch correct instructions from the FLASH. This is only needed for
+        cm7, cm4 has no cache.
+        */
+        // SCB_InvalidateICache();
+    }
+    else
+    {
+        /* Swap to bank1 */
+        /*Set OB SWAP_BANK_OPT to swap Bank1*/
+        OBInit.OptionType = OPTIONBYTE_USER;
+        OBInit.USERType = OB_USER_SWAP_BANK;
+        OBInit.USERConfig = OB_SWAP_BANK_DISABLE;
+        // HAL_FLASHEx_OBProgram(&OBInit);
+
+        /* Launch Option bytes loading */
+        // HAL_FLASH_OB_Launch();
+
+        /*
+        as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
+        Instruction cache must be invalidated after bank switching to ensure that
+        CPU will fetch correct instructions from the FLASH. This is only needed for
+        cm7, cm4 has no cache.
+        */
+        // SCB_InvalidateICache();
+    }
+
+
+
+
+
+    HAL_NVIC_SystemReset();
+
+    // anything from here after makes no sense, but I like keeping code consistent :P
+    strcpy(pcWriteBuffer, SYS_COMMAND_OK.string);
+
+    /* There is no more data to return after this single string, so return
+    pdFALSE. */
+    return pdFALSE;
+}
+
+// implement general state read command
+static BaseType_t prvGeneralStateReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{
+    /* Remove compile time warnings about unused parameters, and check the
+    write buffer is not NULL.  NOTE - for simplicity, this example assumes the
+    write buffer length is adequate, so does not check for buffer overflows. */
+    ( void ) pcCommandString;
+    ( void ) xWriteBufferLen;
+    configASSERT( pcWriteBuffer );
+
+    sprintf(pcWriteBuffer, "%d %d %d %d %d\n\r", get_machine_state(), 0, get_regulator_state(), get_logger_state(), get_supervisor_state());
+
+    /* There is no more data to return after this single string, so return
+    pdFALSE. */
+    return pdFALSE;
+}
+
+// implement general state read string command
+static BaseType_t prvGeneralStateReadStringCommand( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
+{
+    /* Remove compile time warnings about unused parameters, and check the
+    write buffer is not NULL.  NOTE - for simplicity, this example assumes the
+    write buffer length is adequate, so does not check for buffer overflows. */
+    ( void ) pcCommandString;
+    ( void ) xWriteBufferLen;
+    configASSERT( pcWriteBuffer );
+    
+    sprintf(pcWriteBuffer, "Machine:    %s \n\rPS:        %s \n\rRegulator:  %s \n\rLogger:     %s \n\rSupervisor: %s \n\r", 
+                            get_machine_state_string(), get_ps_state_string(), get_regulator_state_string(), get_logger_state_string(), get_supervisor_state_string());
+
+    /* There is no more data to return after this single string, so return
+    pdFALSE. */
+    return pdFALSE;
+}
+
+bool processSysCommand(sys_command_t command, uint32_t value, reply_t *reply)
+{
+    if (controllingTaskNumber == pxGetCurrentTaskNumber())
+    {
+            switch (command)
+            {
+                case command_STANDBY:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedMachineTask , machine_message_STANDBY   , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_TRIGON:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedMachineTask , machine_message_TRIGON    , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_OFF:
+//                     notify functions with overwrite, this way this notification has superiority over others
+                   xTaskNotify(xCreatedMachineTask , machine_message_OFF       , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_INTERLOCK:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedSupervisorTask , supervisor_message_SOFT_INTERLOCK , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_RESET:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedMachineTask , machine_message_RESET     , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_START_LOGGER:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_START   , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_STOP_LOGGER:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_STOP    , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_READ_FLASH:
+                    // Read parameters stored in flash
+                    vReadFromFlash();
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_WRITE_FLASH:
+                    // write parameters to flash
+                    if ( (get_machine_state() == machine_state_OFF) || (get_machine_state() == machine_state_INTERLOCK))
+                    {
+                        vWritetoFlash();
+                        *reply = SYS_COMMAND_OK;
+                        vTaskDelay(portTICK_RATE_MS * 5);
+                        HAL_NVIC_SystemReset();
+                        return true;
+                    }
+                    else
+                    {
+                        *reply = SYS_COMMAND_ERROR;
+                        return true;
+                    }
+                    
+                    break;
+                case command_CALIBRATE_ADC:
+                    if ( (REGS.MACHINE_STATE == machine_state_OFF) || (REGS.MACHINE_STATE == machine_state_INTERLOCK) )
+                    {
+                        // run calibration command
+//                        calibrate_ADC();
+                        *reply = SYS_COMMAND_OK;
+                        return true;
+                    }
+                    else
+                    {
+                        *reply = SYS_COMMAND_ERROR;
+                        return false;
+                    }
+                    break;
+                case command_COPY_CALIBRATION:
+                    // Copy the calibration values from registers to parameters
+//                    copy_calibration();
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_CONTROL_REMOTE:
+                    // Read the mode of operation and set power supply to that accordingly, Remote or local
+                    if ( (REGS.MACHINE_STATE == machine_state_OFF)       || 
+                         (REGS.MACHINE_STATE == machine_state_INTERLOCK) ||
+                         (REGS.MACHINE_STATE == machine_state_LOCAL) )
+                    {
+                        // Set the power supply to remote mode
+                        // notify functions with overwrite, this way this notification has superiority over others
+                        xTaskNotify(xCreatedMachineTask , machine_message_REMOTE, eSetValueWithOverwrite);
+                        *reply = SYS_COMMAND_OK;
+                        return true;
+                    }
+                    else
+                    {
+                        *reply = SYS_COMMAND_ERROR;
+                        return false;
+                    }
+                    break;
+                case command_CONTROL_LOCAL:
+                    // Read the mode of operation and set power supply to that accordingly, Remote or local
+                    if ( (REGS.MACHINE_STATE == machine_state_OFF)       || 
+                         (REGS.MACHINE_STATE == machine_state_INTERLOCK) )
+                    {
+                        // Set the power supply to local mode
+                        // notify functions with overwrite, this way this notification has superiority over others
+                        xTaskNotify(xCreatedMachineTask , machine_message_LOCAL, eSetValueWithOverwrite);
+                        *reply = SYS_COMMAND_OK;
+                        return true;
+                    }
+                    else
+                    {
+                        *reply = SYS_COMMAND_ERROR;
+                        return false;
+                    }
+                    break;
+                case command_OSCILLOSCOPE_ENABLE:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_OSCILLOSCOPE_ENABLE  , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_OSCILLOSCOPE_ARM:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_OSCILLOSCOPE_ARM   , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_OSCILLOSCOPE_STOP:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_OSCILLOSCOPE_STOP    , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_OSCILLOSCOPE_DISABLE:
+                    // notify functions with overwrite, this way this notification has superiority over others
+                    xTaskNotify(xCreatedLoggerTask , logger_message_OSCILLOSCOPE_DISABLE    , eSetValueWithOverwrite);
+                    *reply = SYS_COMMAND_OK;
+                    return true;
+                    break;
+                case command_RESET_FIRMWARE:
+                    // reset the firmware
+                	HAL_NVIC_SystemReset();
+                    return true;
+                    break;
+                default:
+                    *reply = SYS_COMMAND_ERROR;
+                    return false;
+                    break;
+            }
+    }
+    else
+    {
+        *reply = CONTROL_INTERFACE_ERROR;
+        return false;
+    }
+}
+
+bool processControlInterfaceCommand()
+{
+    // store the task number of the task in control
+    controllingTaskNumber = pxGetCurrentTaskNumber();
+    if (controllingTaskNumber == TCP_CLITaskNumber)
+    {
+        REGS.CONTROL_INTERFACE = control_TCP_CLI;
+        return true;
+    }
+    else if (controllingTaskNumber == TCPDatastreamTaskNumber)
+    {
+        REGS.CONTROL_INTERFACE = control_TCP_DATASTREAM;
+        return true;
+    }
+    else if (controllingTaskNumber == UDPDatastreamTaskNumber)
+    {
+        REGS.CONTROL_INTERFACE = control_UDP_DATASTREAM;
+        return true;
+    }
+    else if (controllingTaskNumber == USBTaskNumber)
+    {
+        REGS.CONTROL_INTERFACE = control_USB;
+        return true;
+    }
+    else
+    {
+        REGS.CONTROL_INTERFACE = control_UNDECIDED;
+        return false;
+    }
+}

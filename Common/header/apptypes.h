@@ -114,7 +114,7 @@ typedef enum
     machine_state_OFF               ,   // power supply is off
     machine_state_RAMPINGUP         ,   // AGPS is transitioning from OFF to STANDBY and has not reached desired AG Current
     machine_state_RAMPINGDN         ,   // AGPS is transitioning to OFF and has not reached desired AG Current
-    machine_state_STANDBY           ,   // AGPS is in STANDBY mode (HV ON and Filament ON)
+    machine_state_STANDBY           ,   // Power Supply is in STANDBY mode
     machine_state_TRIGON            ,   // AGPS has transitioned from STANDBY to TRIGON by recieving the trig on command
     machine_state_RESET             ,   // a transient state between states
     machine_state_LOCAL             ,   // AGPS power supplies are being controller locally
@@ -183,21 +183,18 @@ typedef enum
 } supervisor_state_t;
 
 // Interlocks
+// TODO: Fix the interlock order
 #define NO_INTERLOCKS                       0
 #define EXTERNAL_INTERLOCK_BIT              (1 << 0)
-#define I_FIL_INTERLOCK_BIT                 (1 << 1)
-#define V_FIL_INTERLOCK_BIT                 (1 << 2)
-#define I_HV_INTERLOCK_BIT                  (1 << 3)
-#define V_HV_INTERLOCK_BIT                  (1 << 4)
+#define I_PS_INTERLOCK_BIT                 (1 << 1)
+#define V_PS_INTERLOCK_BIT                 (1 << 2)
 #define I_GUN_SPARKS_INTERLOCK_BIT          (1 << 5)
 #define I_GUN_INTERLOCK_BIT                 (1 << 6)
 #define STANDBY_EMISSION_INTERLOCK_BIT      (1 << 7)
 #define TRIGON_EMISSION_INTERLOCK_BIT       (1 << 8)
-#define FIL_RESISTANCE_INTERLOCK_BIT        (1 << 9)
-#define HV_PS_TIMEOUT_INTERLOCK_BIT         (1 << 10)
-#define FIL_PS_TIMEOUT_INTERLOCK_BIT        (1 << 11)
-#define HV_PS_FAULT_INTERLOCK_BIT           (1 << 12)
-#define FIL_PS_FAULT_INTERLOCK_BIT          (1 << 13)
+#define RESISTANCE_INTERLOCK_BIT        (1 << 9)
+#define PS_PS_TIMEOUT_INTERLOCK_BIT        (1 << 11)
+#define PS_PS_FAULT_INTERLOCK_BIT          (1 << 13)
 #define SOFT_INTERLOCK_BIT                  (1 << 15)
 
 // Warnings
@@ -216,17 +213,11 @@ typedef enum
 #define PS_STATUS_INTERLOCK_BIT             (1 << 4)
 
 // Digital Inputs
-#define HV_FLT_MON_BIT                      0x00000001
-#define HV_INTERLOCK_MON_BIT                0x00000002
-#define HV_MAINS_MON_BIT                    0x00000004
-#define HV_CC_CV_MON_BIT                    0x00000008
-#define HV_ON_MON_BIT                       0x00000010
-
-#define FIL_FLT_MON_BIT                     0x00000100
-#define FIL_INTERLOCK_MON_BIT               0x00000200
-#define FIL_MAINS_MON_BIT                   0x00000400
-#define FIL_CC_CV_MON_BIT                   0x00000800
-#define FIL_ON_MON_BIT                      0x00001000
+#define PS_FLT_MON_BIT                     0x00000100
+#define PS_INTERLOCK_MON_BIT               0x00000200
+#define PS_MAINS_MON_BIT                   0x00000400
+#define PS_CC_CV_MON_BIT                   0x00000800
+#define PS_ON_MON_BIT                      0x00001000
 
 #define VAC_INTERLOCK_BIT                   0x00010000
 
@@ -282,115 +273,66 @@ typedef enum
     log_dump_dummy          = 0xFFFFFFFF // this is included to make sure enum is 32 bit instead of 8 bit 
 } log_dump_state_t;
 
-/****************** HV *******************/
+/****************** Power Supply *******************/
 // Messages that can be sent to the task using the notifications
 typedef enum
 {
-    HV_message_OFF          ,   // set PS OFF
-    HV_message_ON           ,   // set PS ON
-    HV_message_REMOTE       ,   // set PS in remote mode
-    HV_message_LOCAL        ,   // set PS in local mode
-    HV_message_INTERLOCK    ,   // set PS to Interlock state
-    HV_message_RESET        ,   // reset the state to off
-    HV_message_POLL             // poll inputs to check PS status
-} HV_message_t;
+    ps_message_OFF          ,   // set PS OFF
+    ps_message_ON           ,   // set PS ON
+    ps_message_REMOTE       ,   // set PS in remote mode
+    ps_message_LOCAL        ,   // set PS in local mode
+    ps_message_INTERLOCK    ,   // set PS to Interlock state
+    ps_message_RESET        ,   // reset the state to off
+    ps_message_POLL             // poll inputs to check PS status
+} ps_message_t;
 // message size
-#define xHV_message_SIZE           ( sizeof(HV_Command_t) )
+#define xps_message_SIZE           ( sizeof(ps_Command_t) )
 
 // state of task
 typedef enum
 {
-    HV_state_OFF             ,  // HV off
-    HV_state_ON              ,  // HV on
-    HV_state_FAULT           ,  // HV fault, caused by PS itself
-    HV_state_TRANSIENT       ,  // a transient state between states
-    HV_state_LOCAL           ,  // HV power supply in local control  
-    HV_state_TIMEOUT    = 10 ,  // time-out event after state transition, it means the power supply is not responding
-    HV_state_INTERLOCK  = 20 ,  // HV interlocked, caused by system
-    HV_state_UNDEFINED  = 999,  // for catching things that should not happen
-
-    HV_state_dummy      = 0xFFFFFFFF // this is included to make sure enum is 32 bit instead of 8 bit 
-} HV_state_t;
-
-// state of control (remote / local)
-typedef enum
-{
-    HV_control_REMOTE ,   
-    HV_control_LOCAL            
-} HV_control_mode_t;
-
-/****************** FIL *******************/
-// Messages that can be sent to the task using the notifications
-typedef enum
-{
-    FIL_message_OFF          ,   // set PS OFF
-    FIL_message_ON           ,   // set PS ON
-    FIL_message_REMOTE       ,   // set PS in remote mode
-    FIL_message_LOCAL        ,   // set PS in local mode
-    FIL_message_INTERLOCK    ,   // set PS to Interlock state
-    FIL_message_RESET        ,   // reset the state to off
-    FIL_message_POLL             // poll inputs to check PS status
-} FIL_message_t;
-// message size
-#define xFIL_message_SIZE           ( sizeof(FIL_Command_t) )
-
-// state of task
-typedef enum
-{
-    FIL_state_OFF            ,  // FIL off
-    FIL_state_ON             ,  // FIL on
-    FIL_state_FAULT          ,  // FIL fault, caused by PS itself
-    FIL_state_TRANSIENT      ,  // a transient state between states
-    FIL_state_LOCAL          ,  // Filament power supply in local control   
-    FIL_state_TIMEOUT   = 10 ,  // time-out event after state transition, it means the power supply is not responding
-    FIL_state_INTERLOCK = 20 ,  // FIL interlocked, caused by system
-    FIL_state_UNDEFINED = 999,  // for catching things that should not happen
+    ps_state_OFF            ,  // FIL off
+    ps_state_ON             ,  // FIL on
+    ps_state_FAULT          ,  // FIL fault, caused by PS itself
+    ps_state_TRANSIENT      ,  // a transient state between states
+    ps_state_LOCAL          ,  // Filament power supply in local control   
+    ps_state_TIMEOUT   = 10 ,  // time-out event after state transition, it means the power supply is not responding
+    ps_state_INTERLOCK = 20 ,  // FIL interlocked, caused by system
+    ps_state_UNDEFINED = 999,  // for catching things that should not happen
     
-    FIL_state_dummy     = 0xFFFFFFFF // this is included to make sure enum is 32 bit instead of 8 bit 
-} FIL_state_t;
+    ps_state_dummy     = 0xFFFFFFFF // this is included to make sure enum is 32 bit instead of 8 bit 
+} ps_state_t;
 
 // state of control (remote / local)
 typedef enum
 {
-    FIL_control_REMOTE ,   
-    FIL_control_LOCAL            
-} FIL_control_mode_t;
+    ps_control_REMOTE ,   
+    ps_control_LOCAL            
+} ps_control_mode_t;
 
 /****************** PARAMETERS *******************/
 // ensure all data is 32bit, this is a structure for holding all parameters
 typedef struct
 {
-    /***** Filament parameters *****/
-    float       I_FIL_PS_MAX;                           // unit:A
-    float       V_FIL_PS_MAX;                           // unit:V
-    float       I_FIL_MAX;                              // unit:A
-    float       I_FIL_MIN;                              // unit:A
-    float       V_FIL_MAX;                              // unit:V
-    float       V_FIL_MIN;                              // unit:V
-    float       V_FIL_SETPOINT;                         // unit:V
-    float       I_FIL_SETPOINT;                         // unit:A
-
-    /***** HV parameters *****/
-    float       I_HV_PS_MAX;                            // unit:A
-    float       V_HV_PS_MAX;                            // unit:V
-    float       I_HV_MAX;                               // unit:A
-    float       I_HV_MIN;                               // unit:A
-    float       V_HV_MAX;                               // unit:V
-    float       V_HV_MIN;                               // unit:V
-    float       V_HV_SETPOINT;                          // unit:V
-    float       I_HV_SETPOINT;                          // unit:A
+    /***** Power Supply parameters *****/
+    float       I_PS_PS_MAX;                           // unit:A
+    float       V_PS_PS_MAX;                           // unit:V
+    float       I_PS_MAX;                              // unit:A
+    float       I_PS_MIN;                              // unit:A
+    float       V_PS_MAX;                              // unit:V
+    float       V_PS_MIN;                              // unit:V
+    float       V_PS_SETPOINT;                         // unit:V
+    float       I_PS_SETPOINT;                         // unit:A
 
     /***** Gun parameters *****/
     float       I_GUN_PER_V;                            // unit:A/V
 
     /***** Regulation parameters *****/
     float       TRIG_PERIOD;                            // unit:s
-    float       I_HV_STANDBY_REFERENCE;                 // unit:A
     float       I_GUN_TRIG_REFERENCE;                   // unit:A
     float       DI_DT_MAX;                              // unit:A/s
 
     /***** Regulation limits *****/
-    float       I_HV_STANDBY_REFERENCE_MAX;             // unit:A
     float       I_GUN_TRIG_REFERENCE_MAX;               // unit:A
 
     /***** PID loop parameters in idle mode *****/
@@ -404,15 +346,13 @@ typedef struct
     float       KD_TRIG;
 
     /***** interlocks and faults *****/
-    float       I_FIL_INTERLOCK_VAL;                    // unit:A
-    float       V_FIL_INTERLOCK_VAL;                    // unit:V
-    float       I_HV_INTERLOCK_VAL;                     // unit:A
-    float       V_HV_INTERLOCK_VAL;                     // unit:V
+    float       I_PS_INTERLOCK_VAL;                    // unit:A
+    float       V_PS_INTERLOCK_VAL;                    // unit:V
     float       I_GUN_INTERLOCK_VAL;                    // unit:A
     float       I_GUN_SPARK_INTERLOCK_VAL;              // unit:A
     uint32_t    I_GUN_SPARK_INTERLOCK_COUNT;
-    float       FIL_RESISTANCE_HIGH_INTERLOCK_VAL;      // unit:Ohm
-    float       FIL_RESISTANCE_LOW_INTERLOCK_VAL;       // unit:Ohm
+    float       RESISTANCE_HIGH_INTERLOCK_VAL;      // unit:Ohm
+    float       RESISTANCE_LOW_INTERLOCK_VAL;       // unit:Ohm
     float       STANDBY_EMISSION_INTERLOCK_VAL;         // unit:A
     float       TRIGON_EMISSION_INTERLOCK_VAL;          // unit:A
     uint32_t    INTERLOCKS_MASK;
@@ -421,10 +361,8 @@ typedef struct
     uint32_t    TRIGGER_TIMEOUT_WARNING_TIME;
     
     /***** ADC Channels settings *****/
-    uint32_t    I_FIL_ADC_CH;
-    uint32_t    V_FIL_ADC_CH;
-    uint32_t    I_HV_ADC_CH;
-    uint32_t    V_HV_ADC_CH;
+    uint32_t    I_PS_ADC_CH;
+    uint32_t    V_PS_ADC_CH;
     uint32_t    I_GUN_ADC_CH;
     uint32_t    DAC1_FB_ADC_CH;
     uint32_t    DAC2_FB_ADC_CH;
@@ -438,10 +376,8 @@ typedef struct
     float       ADC_GAIN[12];
 
     /***** DAC Channels settings *****/
-    uint32_t    I_FIL_DAC_CH;
-    uint32_t    V_FIL_DAC_CH;
-    uint32_t    I_HV_DAC_CH;
-    uint32_t    V_HV_DAC_CH;
+    uint32_t    I_PS_DAC_CH;
+    uint32_t    V_PS_DAC_CH;
 
     /***** Ethernet settings *****/
     uint32_t    USES_DHCP;
@@ -473,8 +409,7 @@ typedef struct
 
     // states
     machine_state_t     MACHINE_STATE;                  
-    FIL_state_t         FIL_STATE;
-    HV_state_t          HV_STATE;
+    ps_state_t          PS_STATE;
     regulator_state_t   REGULATOR_STATE;
     logger_state_t      LOGGER_STATE;
     log_dump_state_t    LOG_DUMP_STATE;
@@ -492,8 +427,7 @@ typedef struct
     // Warnings
     uint32_t            WARNINGS;
 
-    uint32_t            HV_PS_STATUS;
-    uint32_t            FIL_PS_STATUS;
+    uint32_t            PS_STATUS;
 
     // regulation stuff
     float               ERROR;                              // unit:A
@@ -509,13 +443,11 @@ typedef struct
     float               ADC[12];                            // unit:V
 
     // Analog readings
-    float               I_FIL_MEAS;                         // unit:A
-    float               V_FIL_MEAS;                         // unit:V
-    float               I_HV_MEAS;                          // unit:S
-    float               V_HV_MEAS;                          // unit:V
+    float               I_PS_MEAS;                         // unit:A
+    float               V_PS_MEAS;                         // unit:V
     float               I_GUN_MEAS;                         // unit:A
 
-    float               FIL_RESISTANCE;                     // unit:Ohm
+    float               RESISTANCE;                     // unit:Ohm
 
     // DAC settings
     float               DAC_VALUE[4];                       // unit:V
@@ -531,12 +463,9 @@ typedef struct
     /**********************/
     /***** read/write *****/
     /**********************/
-    float               I_FIL_SETPOINT;                     // unit:A
-    float               V_FIL_SETPOINT;                     // unit:V
-    float               I_HV_SETPOINT;                      // unit:A
-    float               V_HV_SETPOINT;                      // unit:V
+    float               I_PS_SETPOINT;                     // unit:A
+    float               V_PS_SETPOINT;                     // unit:V
     
-    float               I_HV_STANDBY_REFERENCE;             // unit:A
     float               I_GUN_TRIG_REFERENCE;               // unit:A
     
     float               KP_STANDBY;
@@ -555,15 +484,13 @@ typedef struct
     float               DAC_SETPOINT[4];                    // unit:V
 
     /***** interlocks and faults *****/
-    float               I_FIL_INTERLOCK_VAL;                // unit:A
-    float               V_FIL_INTERLOCK_VAL;                // unit:V
-    float               I_HV_INTERLOCK_VAL;                 // unit:A
-    float               V_HV_INTERLOCK_VAL;                 // unit:V
+    float               I_PS_INTERLOCK_VAL;                // unit:A
+    float               V_PS_INTERLOCK_VAL;                // unit:V
     float               I_GUN_INTERLOCK_VAL;                // unit:A
     float               I_GUN_SPARK_INTERLOCK_VAL;          // unit:A
     uint32_t            I_GUN_SPARK_INTERLOCK_COUNT;
-    float               FIL_RESISTANCE_HIGH_INTERLOCK_VAL;  // unit:Ohm
-    float               FIL_RESISTANCE_LOW_INTERLOCK_VAL;   // unit:Ohm
+    float               RESISTANCE_HIGH_INTERLOCK_VAL;  // unit:Ohm
+    float               RESISTANCE_LOW_INTERLOCK_VAL;   // unit:Ohm
     float               STANDBY_EMISSION_INTERLOCK_VAL;     // unit:A
     float               TRIGON_EMISSION_INTERLOCK_VAL;      // unit:A
     uint32_t            INTERLOCKS_MASK;

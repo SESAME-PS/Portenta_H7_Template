@@ -355,10 +355,10 @@ extern void vAssertCalled( const char * pcFile,
 
 /* Definitions that map the FreeRTOS port interrupt handlers to their CMSIS
 standard names - or at least those used in the unmodified vector table. */
-
+// These are now directly defined in the startup code, so they are not needed here.  The
+// following lines are commented out to prevent the compiler from generating warnings.
 // #define vPortSVCHandler SVC_Handler
-
-#define xPortPendSVHandler PendSV_Handler
+// #define xPortPendSVHandler PendSV_Handler
 // #define xPortSysTickHandler SysTick_Handler
 
 /* Used when configGENERATE_RUN_TIME_STATS is 1. */

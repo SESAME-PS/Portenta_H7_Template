@@ -22,6 +22,10 @@
 #include "usbd_cdc_if.h"
 
 /* USER CODE BEGIN INCLUDE */
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include "console.h"
 
 /* USER CODE END INCLUDE */
 
@@ -31,6 +35,10 @@
 
 /* USER CODE BEGIN PV */
 /* Private variables ---------------------------------------------------------*/
+volatile usbd_cdc_input_char_t RxChar;
+
+// buffer to hold LineCoding settings sent by PC (Host)
+static USBD_CDC_LineCodingTypeDef lineCodingBuff;
 
 /* USER CODE END PV */
 
@@ -223,10 +231,14 @@ static int8_t CDC_Control_HS(uint8_t cmd, uint8_t* pbuf, uint16_t length)
   /* 6      | bDataBits  |   1   | Number Data bits (5, 6, 7, 8 or 16).          */
   /*******************************************************************************/
   case CDC_SET_LINE_CODING:
+    // store Line Coding settings sent by Host
+    memcpy(&lineCodingBuff, pbuf, sizeof(lineCodingBuff));
 
     break;
 
   case CDC_GET_LINE_CODING:
+    // return Line Coding settings sent by Host as confirmation
+    memcpy(pbuf, &lineCodingBuff, sizeof(lineCodingBuff));
 
     break;
 
@@ -266,6 +278,34 @@ static int8_t CDC_Receive_HS(uint8_t* Buf, uint32_t *Len)
   /* USER CODE BEGIN 11 */
   USBD_CDC_SetRxBuffer(&hUsbDeviceHS, &Buf[0]);
   USBD_CDC_ReceivePacket(&hUsbDeviceHS);
+
+  // prepare charachter information to be sent to the USBCLI task  
+  RxChar.inputChar = Buf[0];
+  RxChar.len       = *Len;
+  
+  BaseType_t xHigherPriorityTaskWoken;
+
+  /* xHigherPriorityTaskWoken must be initialised to pdFALSE.  If calling
+  xTaskNotifyFromISR() unblocks the handling task, and the priority of
+  the handling task is higher than the priority of the currently running task,
+  then xHigherPriorityTaskWoken will automatically get set to pdTRUE. */
+  xHigherPriorityTaskWoken = pdFALSE;
+
+  /* Unblock the handling task so the task can perform any processing necessitated
+  by the interrupt.  xHandlingTask is the task's handle, which was obtained
+  when the task was created.  The handling task's 0th notification value
+  is bitwise ORed with the interrupt status - ensuring bits that are already
+  set are not overwritten. */
+  xTaskNotifyFromISR( xCreatedAppUSBCLITask,
+                              &RxChar,
+                              eSetValueWithOverwrite,
+                              &xHigherPriorityTaskWoken );
+
+  /* Force a context switch if xHigherPriorityTaskWoken is now set to pdTRUE.
+  The macro used to do this is dependent on the port and may be called
+  portEND_SWITCHING_ISR. */
+  portYIELD_FROM_ISR( xHigherPriorityTaskWoken );
+  
   return (USBD_OK);
   /* USER CODE END 11 */
 }

@@ -3766,6 +3766,9 @@ void vTaskInternalSetTimeOutState( TimeOut_t * const pxTimeOut ) PRIVILEGED_FUNC
 
 #endif /* #if ( ( portUSING_MPU_WRAPPERS == 1 ) && ( configUSE_MPU_WRAPPERS_V1 == 0 ) && ( configENABLE_ACCESS_CONTROL_LIST == 1 ) ) */
 
+// Added by sofian
+unsigned portBASE_TYPE pxGetCurrentTaskNumber( void );
+
 /* *INDENT-OFF* */
 #ifdef __cplusplus
     }

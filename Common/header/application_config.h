@@ -17,6 +17,7 @@
 	#include "FreeRTOSConfig.h"
 #endif
 #include "apptypes.h"
+#include "main.h"
 
 // define base address of SRAM3
 #define D2_SRAM3_BASE               0x30040000UL
@@ -26,7 +27,7 @@
 /* Enable ICache and DCache */
 #define ENABLE_ICACHE               1
 
-#define ENABLE_DCACHE               0
+#define ENABLE_DCACHE               1
 #if (ENABLE_DCACHE == 1)
     #define CONF_BOARD_ENABLE_CACHE
 #endif
@@ -92,7 +93,7 @@
 #define DAC_OUTPUT_VOLTAGE          12.5
 #define DAC_BIT_RESOLUTION          (((1 << DAC_BITS)-1)/DAC_OUTPUT_VOLTAGE)
 #define DAC_VOLT_PER_BIT            1 / DAC_BIT_RESOLUTION
-// this value will be used with the PS maximum values (parameter.V_MAX_FIL_PS) to calculate DAC output scaling
+// this value will be used with the PS maximum values (parameter.V_MAX_PS_PS) to calculate DAC output scaling
 #define DAC_SCALE_REFERENCE        10  // in Volts
 
 #define DAC_PRESCALE                DAC_BIT_RESOLUTION * DAC_SCALE_REFERENCE
@@ -279,29 +280,17 @@ extern reply_t PARAMETERS_ERROR;
     // Task name
     #define SUPERVISOR_TASK_NAME            "[A] Supervisor"
 
-/**************** HV PS **********************/
+/**************** PS **********************/
     // Task Priority
-    #define HV_TASK_PRIORITY            tskIDLE_PRIORITY + 3
+    #define PS_TASK_PRIORITY           tskIDLE_PRIORITY + 3
     // Task stack size
-    #define HV_TASK_STACK_SIZE          2 * configMINIMAL_STACK_SIZE
+    #define PS_TASK_STACK_SIZE         2 * configMINIMAL_STACK_SIZE
     // Task name
-    #define HV_TASK_NAME                "[A] HV"
+    #define PS_TASK_NAME               "[A] PS"
     // Transient count
-    #define HV_TRANSIENT_COUNT          50
+    #define PS_TRANSIENT_COUNT         50
     // number of bits to shift for general status register
-    #define HV_STATUS_BIT_SHIFT         4
-
-/**************** Filament PS **********************/
-    // Task Priority
-    #define FIL_TASK_PRIORITY           tskIDLE_PRIORITY + 3
-    // Task stack size
-    #define FIL_TASK_STACK_SIZE         2 * configMINIMAL_STACK_SIZE
-    // Task name
-    #define FIL_TASK_NAME              "[A] FIL"
-    // Transient count
-    #define FIL_TRANSIENT_COUNT         50
-    // number of bits to shift for general status register
-    #define FIL_STATUS_BIT_SHIFT        8
+    #define PS_STATUS_BIT_SHIFT        8
 
 /**************** Regulator **********************/
 // If the application regulation task is running or not
