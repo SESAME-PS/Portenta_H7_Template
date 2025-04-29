@@ -129,8 +129,8 @@ static void prv1HzTimerCallback(TimerHandle_t xTimer)
 static void prv10HzTimerCallback(TimerHandle_t xTimer)
 {
     // notify functions without overwrite, this way the state machine has superiority over this notification
-	xTaskNotify(xCreatedMachineTask     , machine_message_POLL  , eSetValueWithoutOverwrite);
-    xTaskNotify(xCreatedPsTask         , ps_message_POLL      , eSetValueWithoutOverwrite);
+	// xTaskNotify(xCreatedMachineTask     , machine_message_POLL  , eSetValueWithoutOverwrite);
+    // xTaskNotify(xCreatedPsTask         , ps_message_POLL      , eSetValueWithoutOverwrite);
     // TODO: enable I2C temperature reading
     // trigTempReading();
 }
@@ -138,6 +138,6 @@ static void prv10HzTimerCallback(TimerHandle_t xTimer)
 static void prv100HzTimerCallback(TimerHandle_t xTimer)
 {
     // notify functions without overwrite, this way the state machine has superiority over this notification
-    xTaskNotify(xCreatedSupervisorTask  , supervisor_message_POLL   , eSetValueWithoutOverwrite);
-    xTaskNotify(xCreatedRegulatorTask   , regulator_message_POLL    , eSetValueWithoutOverwrite);
+    // xTaskNotify(xCreatedSupervisorTask  , supervisor_message_POLL   , eSetValueWithoutOverwrite);
+    // xTaskNotify(xCreatedRegulatorTask   , regulator_message_POLL    , eSetValueWithoutOverwrite);
 }

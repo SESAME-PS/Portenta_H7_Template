@@ -364,7 +364,9 @@ standard names - or at least those used in the unmodified vector table. */
 /* Used when configGENERATE_RUN_TIME_STATS is 1. */
 #if configGENERATE_RUN_TIME_STATS
 // extern void     vConfigureTimerForRunTimeStats(void);
+#define configRUN_TIME_COUNTER_TYPE uint64_t
 extern uint64_t ullGetRunTimeCounterValue(void);
+extern float fGetRunTimeCounterValueInSeconds( void );
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS()  //vConfigureTimerForRunTimeStats()
 #define portGET_RUN_TIME_COUNTER_VALUE() ullGetRunTimeCounterValue()
 #endif

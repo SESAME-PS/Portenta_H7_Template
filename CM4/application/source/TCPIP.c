@@ -14,7 +14,8 @@
 #include "parameters.h"
 #include "TCPdatastream.h"
 #include "UDPdatastream.h"
-//#include "logger.h"
+#include "logger.h"
+#include "Rand.h"
 
 #include "FreeRTOS_DHCP.h"
 #include "NetworkInterface.h"
@@ -41,7 +42,7 @@ mainHOST_NAME to be used when the IP address is not known.  For example
 #define mainHOST_NAME           "SCE2-tCC"
 #define mainDEVICE_NICK_NAME    "AGPS Power Supply"
 
-/* The default IP and MAC address used by the demo.  The address configuration
+/* The default IP and MAC address used by the device. The address configuration
 defined here will be used if ipconfigUSE_DHCP is 0, or if ipconfigUSE_DHCP is
 1 but a DHCP server could not be contacted.  See the online documentation for
 more information.  http://www.FreeRTOS.org/tcp */
@@ -52,10 +53,10 @@ const uint8_t ucMACAddress[ 6 ] = { configMAC_ADDR0, configMAC_ADDR1, configMAC_
 void TCPIP_init(void)
 {
     // Initialize FreeRTOS+TCP
-    uint8_t ucIPAddress[ 4 ] = { PARS.IP_ADDR[0], PARS.IP_ADDR[1], PARS.IP_ADDR[2], PARS.IP_ADDR[3] };
-    uint8_t ucNetMask[ 4 ] = { PARS.NET_MASK[0], PARS.NET_MASK[1], PARS.NET_MASK[2], PARS.NET_MASK[3] };
-    uint8_t ucGatewayAddress[ 4 ] = { PARS.GATEWAY_ADDR[0], PARS.GATEWAY_ADDR[1], PARS.GATEWAY_ADDR[2], PARS.GATEWAY_ADDR[3] };
-    uint8_t ucDNSServerAddress[ 4 ] = { PARS.DNS_SERVER_ADDR[0], PARS.DNS_SERVER_ADDR[1], PARS.DNS_SERVER_ADDR[2], PARS.DNS_SERVER_ADDR[3] };
+    uint8_t ucIPAddress[ 4 ] = { (uint8_t)PARS.IP_ADDR[0], (uint8_t)PARS.IP_ADDR[1], (uint8_t)PARS.IP_ADDR[2], (uint8_t)PARS.IP_ADDR[3] };
+    uint8_t ucNetMask[ 4 ] = { (uint8_t)PARS.NET_MASK[0], (uint8_t)PARS.NET_MASK[1], (uint8_t)PARS.NET_MASK[2], (uint8_t)PARS.NET_MASK[3] };
+    uint8_t ucGatewayAddress[ 4 ] = { (uint8_t)PARS.GATEWAY_ADDR[0], (uint8_t)PARS.GATEWAY_ADDR[1], (uint8_t)PARS.GATEWAY_ADDR[2], (uint8_t)PARS.GATEWAY_ADDR[3] };
+    uint8_t ucDNSServerAddress[ 4 ] = { (uint8_t)PARS.DNS_SERVER_ADDR[0], (uint8_t)PARS.DNS_SERVER_ADDR[1], (uint8_t)PARS.DNS_SERVER_ADDR[2], (uint8_t)PARS.DNS_SERVER_ADDR[3] };
     FreeRTOS_IPInit( ucIPAddress, ucNetMask, ucGatewayAddress, ucDNSServerAddress, ucMACAddress );
 }
 

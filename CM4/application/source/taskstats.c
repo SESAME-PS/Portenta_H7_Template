@@ -104,7 +104,7 @@ void taskStats( char * pcWriteBuffer )
 {
     TaskStatus_t * pxTaskStatusArray;
     UBaseType_t uxArraySize, x;
-    uint32_t ulTotalTime, ulStatsAsPercentage;
+    uint64_t ulTotalTime, ulStatsAsPercentage;
     char cStatus;
 
     uint32_t uxCurrentNumberOfTasks = (unsigned int)uxTaskGetNumberOfTasks();

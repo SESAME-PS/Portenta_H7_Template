@@ -97,6 +97,11 @@ static void prvAppUSBCLITask(void *pvParameters)
 
 	( void ) pvParameters;
 
+    // clear the output string buffer
+    memset( cOutputString, 0x00, cmdUART_MAX_OUTPUT_SIZE );
+    // clear the input string buffer
+    memset( cInputString, 0x00, cmdUART_MAX_INPUT_SIZE );
+
     // suspend the info task to stop cpu consumption when not needed
     // TODO: Uncomment the lines below
 //    task_app_usb_info_pause(true);
@@ -306,11 +311,13 @@ static void char_write(const char s)
 static void _os_show_statistics(void)
 {
     // create two buffers to alternate between them so that USB does not mix data
-    static portCHAR szList1[1024], szList2[1024];
+    static char szList1[1024], szList2[1024];
     
     uint32_t ulIPAddress, ulNetMask, ulGatewayAddress, ulDNSServerAddress;
     char cBuffer[ 16 ];
 
+    /* Make sure the write buffer does not contain a string. */
+    szList1[0] = ( char ) 0x00;
     sprintf(szList1, "%c%c%c%c", 0x1B, '[', '2', 'J');
     str_write(szList1);
     sprintf(szList2, "--- Number of tasks: \t\t\t%u\r\n", (unsigned int)uxTaskGetNumberOfTasks());
@@ -323,7 +330,7 @@ static void _os_show_statistics(void)
     str_write(szList1);
     sprintf(szList2, "--- Minimum Free Network Buffers: \t%d\r\n", (unsigned int)uxGetMinimumFreeNetworkBuffers());
     str_write(szList2);
-    sprintf(szList1, "--- Time since startup [s]: \t\t%0.4f\r\n", ((float)ullGetRunTimeCounterValue()) / 10000);
+    sprintf(szList1, "--- Time since startup [s]: \t\t%0.4f\r\n", fGetRunTimeCounterValueInSeconds());
     str_write(szList1);
     str_write("\nTasks Statistics:\r\n");
     taskStats(szList2);
@@ -370,13 +377,13 @@ static void _os_show_statistics(void)
     sprintf(szList1, "%-8.11s\t%-8.11s\t%-8.11s\t%-8.11s\t%-8.11s\r\n", get_machine_state_string(), get_ps_state_string(), get_regulator_state_string(), get_logger_state_string(), get_supervisor_state_string());
     str_write(szList1);
 
-    sprintf(szList2, "Interlocks: %l \r\n", REGS.INTERLOCKS);
+    sprintf(szList2, "Interlocks: %lu \r\n", REGS.INTERLOCKS);
     str_write(szList2);
 
-    sprintf(szList1, "Warnings: %l \r\n", REGS.WARNINGS);
+    sprintf(szList1, "Warnings: %lu \r\n", REGS.WARNINGS);
     str_write(szList1);
 
-    sprintf(szList1, "This is Bank %l \n", bootSwapped);
+    sprintf(szList1, "This is Bank %lu \n", bootSwapped);
     str_write(szList1);
 
     str_write("--- Press ENTER to stop the info print\r\n");

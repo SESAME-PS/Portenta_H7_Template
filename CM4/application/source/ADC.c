@@ -56,7 +56,7 @@ void copy_ADC_sample(uint16_t * address)
     memcpy(address, ADC_buff[buff_end], ADC_TOTAL_SAMPLE_LENGTH);
 }
 
-float read_ADC(uint32_t channel, int32_t average_samples)
+float read_ADC(uint32_t channel, uint32_t average_samples)
 {
     float       validValue      = 0;
     float       sum             = 0;
@@ -83,7 +83,7 @@ float read_ADC(uint32_t channel, int32_t average_samples)
         sum += (float) ADC_buff[buff_end - i][channel];
     }
     
-    average = sum / average_samples;
+    average = sum / ((float) average_samples);
 
     validValue = (average * ADC_BIT_RESOLUTION) ;
 

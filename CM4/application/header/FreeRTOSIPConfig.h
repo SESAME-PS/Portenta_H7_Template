@@ -100,8 +100,8 @@ used as defaults. */
 #define ipconfigSOCK_DEFAULT_RECEIVE_BLOCK_TIME ( 5000 )
 #define ipconfigSOCK_DEFAULT_SEND_BLOCK_TIME ( 5000 )
 
-#define ipconfigZERO_COPY_RX_DRIVER   ( 0 )
-#define ipconfigZERO_COPY_TX_DRIVER   ( 0 )
+#define ipconfigZERO_COPY_RX_DRIVER   ( 1 )
+#define ipconfigZERO_COPY_TX_DRIVER   ( 1 )
 
 /* Include support for LLMNR: Link-local Multicast Name Resolution
 (non-Microsoft).  This allows "ping [hostname]", "ftp [hostname]", etc. when the
@@ -139,7 +139,7 @@ task.  This setting is less important when the FreeRTOS Win32 simulator is used
 as the Win32 simulator only stores a fixed amount of information on the task
 stack.  FreeRTOS includes optional stack overflow detection, see:
 http://www.freertos.org/Stacks-and-stack-overflow-checking.html */
-#define ipconfigIP_TASK_STACK_SIZE_WORDS ( configMINIMAL_STACK_SIZE * 4 )
+#define ipconfigIP_TASK_STACK_SIZE_WORDS ( configMINIMAL_STACK_SIZE * 6 )
 
 
 /* If ipconfigUSE_NETWORK_EVENT_HOOK is set to 1 then FreeRTOS+TCP will call the
@@ -170,7 +170,7 @@ stack will revert to using the static IP address even when ipconfigUSE_DHCP is
 set to 1 if a valid configuration cannot be obtained from a DHCP server for any
 reason.  The static configuration used is that passed into the stack by the
 FreeRTOS_IPInit() function call. */
-#define ipconfigUSE_DHCP    1
+#define ipconfigUSE_DHCP    0
 #define ipconfigDHCP_REGISTER_HOSTNAME 1
 #define ipconfigDHCP_USES_UNICAST       1
 
@@ -319,7 +319,7 @@ to a pre-determinable value. */
 
 #define iptraceFAILED_TO_OBTAIN_NETWORK_BUFFER()	configASSERT( 1 == 0 )
 
-#define ipconfigNUM_NETWORK_BUFFER_DESCRIPTORS	( 15 )
+#define ipconfigNUM_NETWORK_BUFFER_DESCRIPTORS	( 64 )
 
 /* A FreeRTOS queue is used to send events from application tasks to the IP
 stack.  ipconfigEVENT_QUEUE_LENGTH sets the maximum number of events that can
@@ -522,7 +522,7 @@ messages. */
 #endif
 
 #define ipconfigFTP_ZERO_COPY_ALIGNED_WRITES	0
-#define ipconfigDNS_USE_CALLBACKS				1
+#define ipconfigDNS_USE_CALLBACKS				0
 #define ipconfigSUPPORT_SIGNALS					0
 
 #define ipconfigMAC_INTERRUPT_PRIORITY	( configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY )

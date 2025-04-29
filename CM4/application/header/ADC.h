@@ -22,7 +22,7 @@ void  init_ADC(void);
 
 void  copy_ADC_sample(uint16_t * address);
 
-float read_ADC(uint32_t channel, int32_t average_samples);
+float read_ADC(uint32_t channel, uint32_t average_samples);
 
 float read_I_FIL(void);
 float read_V_FIL(void);

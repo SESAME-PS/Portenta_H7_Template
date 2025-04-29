@@ -78,7 +78,7 @@ void task_app_firmware_create(void)
 
 void prvFimwareTask( void *pvParameters )
 {
-    int32_t                     lBytes, lSent;
+	BaseType_t                  lBytes, lSent;
     struct freertos_sockaddr    xClient;
     Socket_t                    xListeningSocket, xConnectedSocket;
     TickType_t                  xReceiveTimeOut = pdMS_TO_TICKS(FIRMWARE_DL_TIMEOUT);
@@ -140,7 +140,7 @@ void prvFimwareTask( void *pvParameters )
                 if ( downloadEnable )
                 {
                     // add offset for next write command
-                    flashOffset += lBytes;
+                    flashOffset += (uint32_t)lBytes;
                     
                     // if size of file is corrects
                     if ( flashOffset <= newFirmwareSize )
@@ -151,7 +151,7 @@ void prvFimwareTask( void *pvParameters )
                             // HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, 0x08100000 + flashOffset, cInputBuffer);
                             
                             // count remaining bytes
-                            newFirmwareRemainingBytes -= lBytes;
+                            newFirmwareRemainingBytes -= (uint32_t)lBytes;
                             
                             sprintf(cOutputBuffer, "Remaining bytes: %ld.\n", newFirmwareRemainingBytes);
                             /* Send the output as prepared above. */
@@ -190,7 +190,7 @@ void prvFimwareTask( void *pvParameters )
                 {
                     if ( cInputBuffer[0] == 'D' )
                     {
-                        newFirmwareSize = strtol(&cInputBuffer[2], NULL, 10);
+                        newFirmwareSize = strtoul(&cInputBuffer[2], NULL, 0);
 
                         // Check if number of bytes is correct and acceptable                    
                         if ( newFirmwareSize < 10 || newFirmwareSize > FIRMWARE_MAX_SIZE || errno != 0 )

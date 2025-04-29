@@ -208,7 +208,7 @@ static BaseType_t prvwrite_Parameter( char *pcWriteBuffer, size_t xWriteBufferLe
     
     if (pcDataType[0] == 'i')
     {
-        par.ivalue = atoi(pcValue);
+        par.ivalue = strtoul(pcValue, NULL, 0);
     }
     else if (pcDataType[0] == 'f')
     {
@@ -232,7 +232,7 @@ static BaseType_t prvwrite_Parameter( char *pcWriteBuffer, size_t xWriteBufferLe
     configASSERT( pcAddress );
     /* Terminate the string. */
     pcAddress[ xParameterStringLength ] = 0x00;
-    address = atoi(pcAddress);
+    address = strtoul(pcAddress, NULL, 0);
 
     vSetParameter(address, par.ivalue, &reply);
     
@@ -280,7 +280,7 @@ static BaseType_t  prvread_Parameter( char *pcWriteBuffer, size_t xWriteBufferLe
     configASSERT( pcAddress );
     /* Terminate the string. */
     pcAddress[ xParameterStringLength ] = 0x00;
-    address = atoi(pcAddress);
+    address = strtoul(pcAddress, NULL, 0);
 
     par.ivalue = uGetParameter(address, &reply);
 
@@ -341,26 +341,26 @@ void initialize_parameters_in_flash()
     PARS.I_GUN_PER_V                        = -1;
 
     PARS.TRIG_PERIOD                        = 1;
-    PARS.I_GUN_TRIG_REFERENCE               = 0.8;
-    PARS.DI_DT_MAX                          = 0.0125;
+    PARS.I_GUN_TRIG_REFERENCE               = 0.8f;
+    PARS.DI_DT_MAX                          = 0.0125f;
     
-    PARS.I_GUN_TRIG_REFERENCE_MAX           = 1.2;
+    PARS.I_GUN_TRIG_REFERENCE_MAX           = 1.2f;
 
     PARS.KP_STANDBY                         = 200;
     PARS.KI_STANDBY                         = 700;
     PARS.KD_STANDBY                         = 0;
 
-    PARS.KP_TRIG                            = 0.005;
-    PARS.KI_TRIG                            = 0.25;
+    PARS.KP_TRIG                            = 0.005f;
+    PARS.KI_TRIG                            = 0.25f;
     PARS.KD_TRIG                            = 0;
 
-    PARS.I_PS_INTERLOCK_VAL                = 8.5;     
-    PARS.V_PS_INTERLOCK_VAL                = 6;
-    PARS.I_GUN_INTERLOCK_VAL                = 300;     
-    PARS.I_GUN_SPARK_INTERLOCK_VAL          = 2.5;        
+    PARS.I_PS_INTERLOCK_VAL                = 8.5f;
+    PARS.V_PS_INTERLOCK_VAL                = 6.0f;
+    PARS.I_GUN_INTERLOCK_VAL                = 300.0f;
+    PARS.I_GUN_SPARK_INTERLOCK_VAL          = 2.5f;
     PARS.I_GUN_SPARK_INTERLOCK_COUNT        = 3;            
     PARS.RESISTANCE_HIGH_INTERLOCK_VAL  = 5;
-    PARS.RESISTANCE_LOW_INTERLOCK_VAL   = 0.1;
+    PARS.RESISTANCE_LOW_INTERLOCK_VAL   = 0.1f;
     PARS.STANDBY_EMISSION_INTERLOCK_VAL     = 8;            
     PARS.TRIGON_EMISSION_INTERLOCK_VAL      = 8.5;            
     PARS.INTERLOCKS_MASK                    = 0xFFFFFFFF;

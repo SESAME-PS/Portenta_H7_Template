@@ -634,6 +634,9 @@ BaseType_t xPhyStartAutoNegotiation( EthernetPhy_t * pxPhyObject,
 /*	[010] = 100BASE-TX half-duplex */
 /*	[110] = 100BASE-TX full-duplex */
                         break;
+                    default:
+                    	// should never get here
+                    	break;
                 }
 
                 switch( ulControlStatus & 0x07 )
@@ -651,6 +654,9 @@ BaseType_t xPhyStartAutoNegotiation( EthernetPhy_t * pxPhyObject,
 /*	[001] = 10BASE-T half-duplex */
 /*	[010] = 100BASE-TX half-duplex */
                         break;
+                    default:
+                    	// should never get here
+                    	break;
                 }
             }
             else if( ulPhyID == PHY_ID_KSZ8795 )

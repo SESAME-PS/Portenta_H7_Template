@@ -297,7 +297,7 @@ static void prvRegulatorTask( void *pvParameters )
                     update_setpoints(&prev_setpoints);
                     
                     // limit I_GUN_TRIG_REFERENCE_MAX
-                    REGS.I_GUN_TRIG_REFERENCE = fmin(REGS.I_GUN_TRIG_REFERENCE, PARS.I_GUN_TRIG_REFERENCE_MAX);
+                    REGS.I_GUN_TRIG_REFERENCE = fminf(REGS.I_GUN_TRIG_REFERENCE, PARS.I_GUN_TRIG_REFERENCE_MAX);
                     
                     /* Checking for Gun sparks interlock, if a spark is detected, do not use 
                     the high current value for regulation, instead use the previous value. */

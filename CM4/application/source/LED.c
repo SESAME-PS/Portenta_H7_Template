@@ -68,12 +68,12 @@ void task_app_led_create(void)
         }
     }
 
-    // /* Create task to make led2 blink */
-    // if (xTaskCreate(prvLED2Task, LED2_TASK_NAME, LED_TASK_STACK_SIZE, NULL, LED_TASK_STACK_PRIORITY, &xCreatedAppLed2Task) != pdPASS) {
-    //     while (1) {
-    //         ;
-    //     }
-    // }
+    /* Create task to make led2 blink */
+    if (xTaskCreate(prvLED2Task, LED2_TASK_NAME, LED_TASK_STACK_SIZE, NULL, LED_TASK_STACK_PRIORITY, &xCreatedAppLed2Task) != pdPASS) {
+        while (1) {
+            ;
+        }
+    }
 }
 
 /**

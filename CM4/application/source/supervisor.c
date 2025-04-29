@@ -254,8 +254,8 @@ static void prvSupervisorTask( void *pvParameters )
                     REGS.ADC[i] = read_ADC(i, 1);
                 }
 
-                REGS.I_PS_MEAS    = read_I_ps();
-                REGS.V_PS_MEAS    = read_V_ps();
+//                REGS.I_PS_MEAS    = read_I_ps();
+//                REGS.V_PS_MEAS    = read_V_ps();
                 
                 #if (TESTING == 1)
                     supervisorTestingAction();

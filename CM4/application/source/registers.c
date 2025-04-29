@@ -171,7 +171,7 @@ static BaseType_t prvwrite_Register( char *pcWriteBuffer, size_t xWriteBufferLen
     
     if (pcDataType[0] == 'i')
     {
-        reg.ivalue = atoi(pcValue);
+        reg.ivalue = strtoul(pcValue, NULL, 0);
     }
     else if (pcDataType[0] == 'f')
     {
@@ -195,7 +195,7 @@ static BaseType_t prvwrite_Register( char *pcWriteBuffer, size_t xWriteBufferLen
     configASSERT( pcAddress );
     /* Terminate the string. */
     pcAddress[ xParameterStringLength ] = 0x00;
-    address = atoi(pcAddress);
+    address = strtoul(pcAddress, NULL, 0);
     
     vSetRegister(address, reg.ivalue, &reply);
 
@@ -243,7 +243,7 @@ static BaseType_t  prvread_Register( char *pcWriteBuffer, size_t xWriteBufferLen
     configASSERT( pcAddress );
     /* Terminate the string. */
     pcAddress[ xParameterStringLength ] = 0x00;
-    address = atoi(pcAddress);
+    address = strtoul(pcAddress, NULL, 0);
 
     reg.ivalue = uGetRegister(address, &reply);
     

@@ -184,42 +184,42 @@ typedef enum
 
 // Interlocks
 // TODO: Fix the interlock order
-#define NO_INTERLOCKS                       0
-#define EXTERNAL_INTERLOCK_BIT              (1 << 0)
-#define I_PS_INTERLOCK_BIT                 (1 << 1)
-#define V_PS_INTERLOCK_BIT                 (1 << 2)
-#define I_GUN_SPARKS_INTERLOCK_BIT          (1 << 5)
-#define I_GUN_INTERLOCK_BIT                 (1 << 6)
-#define STANDBY_EMISSION_INTERLOCK_BIT      (1 << 7)
-#define TRIGON_EMISSION_INTERLOCK_BIT       (1 << 8)
-#define RESISTANCE_INTERLOCK_BIT        (1 << 9)
-#define PS_PS_TIMEOUT_INTERLOCK_BIT        (1 << 11)
-#define PS_PS_FAULT_INTERLOCK_BIT          (1 << 13)
-#define SOFT_INTERLOCK_BIT                  (1 << 15)
+#define NO_INTERLOCKS                   (uint32_t)0
+#define EXTERNAL_INTERLOCK_BIT          (uint32_t)(1 << 0)
+#define I_PS_INTERLOCK_BIT              (uint32_t)(1 << 1)
+#define V_PS_INTERLOCK_BIT              (uint32_t)(1 << 2)
+#define I_GUN_SPARKS_INTERLOCK_BIT      (uint32_t)(1 << 5)
+#define I_GUN_INTERLOCK_BIT             (uint32_t)(1 << 6)
+#define STANDBY_EMISSION_INTERLOCK_BIT  (uint32_t)(1 << 7)
+#define TRIGON_EMISSION_INTERLOCK_BIT   (uint32_t)(1 << 8)
+#define RESISTANCE_INTERLOCK_BIT        (uint32_t)(1 << 9)
+#define PS_PS_TIMEOUT_INTERLOCK_BIT     (uint32_t)(1 << 11)
+#define PS_PS_FAULT_INTERLOCK_BIT       (uint32_t)(1 << 13)
+#define SOFT_INTERLOCK_BIT              (uint32_t)(1 << 15)
 
 // Warnings
-#define NO_WARNINGS                         0
-#define DAC_TIMEOUT_WARNING_BIT             (1 << 0)
-#define GUN_SPARKS_WARNING_BIT              (1 << 1)
-#define STANDBY_TRIGGER_WARNING_BIT         (1 << 2)
-#define NO_TRIGGER_WARNING_BIT              (1 << 3)
-#define dI_dt_LIMITED_WARNING_BIT           (1 << 4)
+#define NO_WARNINGS                     (uint32_t)0
+#define DAC_TIMEOUT_WARNING_BIT         (uint32_t)(1 << 0)
+#define GUN_SPARKS_WARNING_BIT          (uint32_t)(1 << 1)
+#define STANDBY_TRIGGER_WARNING_BIT     (uint32_t)(1 << 2)
+#define NO_TRIGGER_WARNING_BIT          (uint32_t)(1 << 3)
+#define dI_dt_LIMITED_WARNING_BIT       (uint32_t)(1 << 4)
 
 // Power supply status bits
-#define PS_STATUS_ON_BIT                    (1 << 0)
-#define PS_STATUS_CC_CV_BIT                 (1 << 1)
-#define PS_STATUS_MAINS_BIT                 (1 << 2)
-#define PS_STATUS_FAULT_BIT                 (1 << 3)
-#define PS_STATUS_INTERLOCK_BIT             (1 << 4)
+#define PS_STATUS_ON_BIT                (uint32_t)(1 << 0)
+#define PS_STATUS_CC_CV_BIT             (uint32_t)(1 << 1)
+#define PS_STATUS_MAINS_BIT             (uint32_t)(1 << 2)
+#define PS_STATUS_FAULT_BIT             (uint32_t)(1 << 3)
+#define PS_STATUS_INTERLOCK_BIT         (uint32_t)(1 << 4)
 
 // Digital Inputs
-#define PS_FLT_MON_BIT                     0x00000100
-#define PS_INTERLOCK_MON_BIT               0x00000200
-#define PS_MAINS_MON_BIT                   0x00000400
-#define PS_CC_CV_MON_BIT                   0x00000800
-#define PS_ON_MON_BIT                      0x00001000
+#define PS_FLT_MON_BIT                  (uint32_t)0x00000100
+#define PS_INTERLOCK_MON_BIT            (uint32_t)0x00000200
+#define PS_MAINS_MON_BIT                (uint32_t)0x00000400
+#define PS_CC_CV_MON_BIT                (uint32_t)0x00000800
+#define PS_ON_MON_BIT                   (uint32_t)0x00001000
 
-#define VAC_INTERLOCK_BIT                   0x00010000
+#define VAC_INTERLOCK_BIT               (uint32_t)0x00010000
 
 /****************** LOGGER *******************/
 // Commands that can be sent to the task using the notifications
@@ -503,6 +503,6 @@ typedef struct
 }registers_t;
 #define REGISTERS_T_SIZE            sizeof (registers_t)
 #define REGISTER_COUNT              REGISTERS_T_SIZE / sizeof (uint32_t)
-#define REGISTERS_READ_ONLY_COUNT   68
+#define REGISTERS_READ_ONLY_COUNT   67
 
 #endif /* TYPES_H_ */

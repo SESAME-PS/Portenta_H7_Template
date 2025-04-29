@@ -25,7 +25,7 @@
 #include "task.h"
 
 /* Interrupt count. */
-static uint64_t ulFreeRTOSTimerCount;
+static volatile uint64_t ullFreeRTOSTimerCount = 0;
 
 uint32_t ulTimer2Flags;
 void TIM2_IRQHandler(void)
@@ -34,7 +34,8 @@ void TIM2_IRQHandler(void)
 	if( ( ulTimer2Flags & TIM_FLAG_UPDATE ) != 0 )
 	{
 		__HAL_TIM_CLEAR_FLAG( &htim2, TIM_FLAG_UPDATE );
-		ulFreeRTOSTimerCount++;
+    // this is safe to do in interrupt context because it is high priority than FreeRTOS
+		ullFreeRTOSTimerCount++;
 	}
 }
 /* USER CODE END 0 */
@@ -120,8 +121,37 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
 }
 
 /* USER CODE BEGIN 1 */
-uint64_t ullGetRunTimeCounterValue( void )
+__attribute__((used)) uint64_t ullGetRunTimeCounterValue( void )
 {
-    return ulFreeRTOSTimerCount;
+  volatile uint64_t currentCount;
+  uint32_t uxSavedInterruptStatus;
+  
+  /* Enter critical section - disable interrupts 
+   * Works correctly from both task and ISR context */
+  uxSavedInterruptStatus = taskENTER_CRITICAL_FROM_ISR();
+  {
+      currentCount = ullFreeRTOSTimerCount;
+  }
+  /* Exit critical section - restore interrupts */
+  taskEXIT_CRITICAL_FROM_ISR(uxSavedInterruptStatus);
+  
+  return currentCount;
+}
+
+float fGetRunTimeCounterValueInSeconds( void )
+{
+  volatile float currentCount;
+  uint32_t uxSavedInterruptStatus;
+  
+  /* Enter critical section - disable interrupts 
+   * Works correctly from both task and ISR context */
+  uxSavedInterruptStatus = taskENTER_CRITICAL_FROM_ISR();
+  {
+      currentCount = (float)ullFreeRTOSTimerCount / 10000.0f; // 100us tick
+  }
+  /* Exit critical section - restore interrupts */
+  taskEXIT_CRITICAL_FROM_ISR(uxSavedInterruptStatus);
+  
+  return currentCount;
 }
 /* USER CODE END 1 */

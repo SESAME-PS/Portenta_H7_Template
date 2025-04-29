@@ -175,7 +175,7 @@ static BaseType_t prvSYS_Command( char *pcWriteBuffer, size_t xWriteBufferLen, c
     }
     else
     {
-        value = atoi(pcValue);
+        value = strtoul(pcValue, NULL, 0);
     }
     
     // Obtain the command.
@@ -222,7 +222,7 @@ static BaseType_t prvADCReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen
     write buffer length is adequate, so does not check for buffer overflows. */
     ( void ) pcCommandString;
     ( void ) xWriteBufferLen;
-    uint16_t    channel;
+    uint32_t    channel;
     float       ADC_Voltage = 0;
     
     configASSERT( pcWriteBuffer );
@@ -238,7 +238,7 @@ static BaseType_t prvADCReadCommand( char *pcWriteBuffer, size_t xWriteBufferLen
     // Terminate char array
     pcParameter[ xParameterStringLength ] = 0x00;
 
-    channel = strtod(pcParameter, NULL);
+    channel = strtoul(pcParameter, NULL, 0);
 
     if ( (channel == 0) || (channel > ADC_CHANNELS) )
     {

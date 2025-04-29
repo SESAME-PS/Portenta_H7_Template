@@ -230,6 +230,8 @@ int main(void)
   // start Tasks to handle USB serial link
   usb_uart_start();
 
+  startFreeRTOSTaskTimers();
+  
   /* Start scheduler */
   vTaskStartScheduler();
 
