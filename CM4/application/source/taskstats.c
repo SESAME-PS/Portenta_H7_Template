@@ -96,7 +96,7 @@ void systemStats( char * pcWriteBuffer)
     pcWriteBuffer += strlen(pcWriteBuffer);
     sprintf(pcWriteBuffer, "--- Minimum Free Network Buffers: \t%d\r\n", (unsigned int)uxGetMinimumFreeNetworkBuffers());
     pcWriteBuffer += strlen(pcWriteBuffer);
-    sprintf(pcWriteBuffer, "--- Time since startup [s]: \t\t%0.4f\r\n", ((float)ullGetRunTimeCounterValue()) / 10000);
+    sprintf(pcWriteBuffer, "--- Time since startup [s]: \t\t%0.4f\r\n", fGetRunTimeCounterValueInSeconds());
     pcWriteBuffer += strlen(pcWriteBuffer);
 }
 

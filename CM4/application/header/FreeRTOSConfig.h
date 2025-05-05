@@ -86,7 +86,7 @@
 // <i> Default: 2400
 // <id> freertos_total_heap_size
 #ifndef configTOTAL_HEAP_SIZE
-#define configTOTAL_HEAP_SIZE ((size_t)(configMINIMAL_STACK_SIZE * 4 * 400))
+#define configTOTAL_HEAP_SIZE ((size_t)(configMINIMAL_STACK_SIZE * 4 * 800))
 #endif
 
 // <q> Enable mutex
