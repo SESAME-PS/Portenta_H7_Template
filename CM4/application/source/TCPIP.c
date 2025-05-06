@@ -52,12 +52,40 @@ const uint8_t ucMACAddress[ 6 ] = { configMAC_ADDR0, configMAC_ADDR1, configMAC_
 
 void TCPIP_init(void)
 {
-    // Initialize FreeRTOS+TCP
+    // Initialize FreeRTOS+TCP parameters
     uint8_t ucIPAddress[ 4 ] = { (uint8_t)PARS.IP_ADDR[0], (uint8_t)PARS.IP_ADDR[1], (uint8_t)PARS.IP_ADDR[2], (uint8_t)PARS.IP_ADDR[3] };
     uint8_t ucNetMask[ 4 ] = { (uint8_t)PARS.NET_MASK[0], (uint8_t)PARS.NET_MASK[1], (uint8_t)PARS.NET_MASK[2], (uint8_t)PARS.NET_MASK[3] };
     uint8_t ucGatewayAddress[ 4 ] = { (uint8_t)PARS.GATEWAY_ADDR[0], (uint8_t)PARS.GATEWAY_ADDR[1], (uint8_t)PARS.GATEWAY_ADDR[2], (uint8_t)PARS.GATEWAY_ADDR[3] };
     uint8_t ucDNSServerAddress[ 4 ] = { (uint8_t)PARS.DNS_SERVER_ADDR[0], (uint8_t)PARS.DNS_SERVER_ADDR[1], (uint8_t)PARS.DNS_SERVER_ADDR[2], (uint8_t)PARS.DNS_SERVER_ADDR[3] };
+    
+#if( ipconfigIPv4_BACKWARD_COMPATIBLE != 1 )
+
+    /* The STM32H7 has only 1 interface */
+    static NetworkInterface_t xInterface;
+    /* The STM32H7 network interface is a multi-interface driver. look at FreeRTOS source examples for ip6 setups */ 
+    static NetworkEndPoint_t xEndPoints[ 1 ];
+
+	/* Initialise the STM32H network interface structure. */
+    pxSTM32H_FillInterfaceDescriptor( 0, &xInterface );
+
+    FreeRTOS_FillEndPoint( &xInterface, &( xEndPoints[ 0 ] ), ucIPAddress, ucNetMask, ucGatewayAddress, ucDNSServerAddress, ucMACAddress );
+    
+    // set DHCP flag for endpoint
+    #if ( ipconfigUSE_DHCP != 0 )
+    {
+        if (PARS.USES_DHCP == 1)
+            xEndPoints[ 0 ].bits.bWantDHCP = pdTRUE;
+        else
+            xEndPoints[ 0 ].bits.bWantDHCP = pdFALSE;
+    }
+    #endif /* ipconfigUSE_DHCP */
+	FreeRTOS_IPInit_Multi();
+
+#else
+
     FreeRTOS_IPInit( ucIPAddress, ucNetMask, ucGatewayAddress, ucDNSServerAddress, ucMACAddress );
+
+#endif
 }
 
 void prvGracefulShutdown( Socket_t xSocket )
@@ -180,9 +208,14 @@ uint32_t ulApplicationGetNextSequenceNumber( uint32_t ulSourceAddress,
  * events are only received if implemented in the MAC driver.
  * prototyped in FreeRTOS_TCP_IP.h
  */
-void vApplicationIPNetworkEventHook( eIPCallbackEvent_t eNetworkEvent )
+#if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
+    void vApplicationIPNetworkEventHook( eIPCallbackEvent_t eNetworkEvent )
+#else
+    void vApplicationIPNetworkEventHook_Multi( eIPCallbackEvent_t eNetworkEvent,
+                                                   struct xNetworkEndPoint * pxEndPoint )
+#endif
 {
-static BaseType_t xTasksAlreadyCreated = pdFALSE;
+    static BaseType_t xTasksAlreadyCreated = pdFALSE;
 
     FreeRTOS_printf( ( "vApplicationIPNetworkEventHook: event %ld\n", eNetworkEvent ) );
 
@@ -227,7 +260,7 @@ static BaseType_t xTasksAlreadyCreated = pdFALSE;
             to be registerd, their respective tasks should/could register them */
             vRegisterTCPCLICommands();
             
-            
+            // create the tasks that use the IP stack
             task_app_TCP_CLI_create();
             task_app_TCP_datastream_create();
             task_app_UDP_datastream_create();
@@ -247,15 +280,6 @@ static BaseType_t xTasksAlreadyCreated = pdFALSE;
     {
         /* The network has gone down.  Stop any tasks that are using the
         network. */
-//        task_app_TCP_CLI_pause(true);
-//        task_app_TCP_datastream_pause(true);
-//        task_app_UDP_datastream_pause(true);
-//        task_app_log_dump_pause(true);
-
-        /* Stop the IPerf task if it is running. */
-        #if (USE_IPERF == 1)
-//            vIPerfStop();
-        #endif
 
         // indicate that ethernet is disconnected using the LED
         task_app_led_set_delay(LED1_INDEX, LED_STARTUP_PERIOD_0_MS, LED_STARTUP_PERIOD_1_MS);
@@ -266,9 +290,13 @@ static BaseType_t xTasksAlreadyCreated = pdFALSE;
 /*
  * Declared extern in FreeRTOS_DNS.h
  */
-BaseType_t xApplicationDNSQueryHook( const char *pcName )
+#if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
+    BaseType_t xApplicationDNSQueryHook( const char * pcName )
+#else
+    BaseType_t xApplicationDNSQueryHook_Multi( struct xNetworkEndPoint * pxEndPoint, const char * pcName )
+#endif
 {
-BaseType_t xReturn;
+	BaseType_t xReturn;
 
     /* Determine if a name lookup is for this node.  Two names are given
     to this node: that returned by pcApplicationHostnameHook() and that set
@@ -302,16 +330,27 @@ const char *pcApplicationHostnameHook( void )
 }
 /*-----------------------------------------------------------*/
 
-eDHCPCallbackAnswer_t xApplicationDHCPHook( eDHCPCallbackPhase_t eDHCPPhase, uint32_t ulIPAddress )
+#if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
+    eDHCPCallbackAnswer_t xApplicationDHCPHook( eDHCPCallbackPhase_t eDHCPPhase, uint32_t ulIPAddress )
+#else
+    eDHCPCallbackAnswer_t xApplicationDHCPHook_Multi( eDHCPCallbackPhase_t eDHCPPhase, struct xNetworkEndPoint * pxEndPoint, IP_Address_t * ulIPAddress )
+#endif
+
 {
-    if (PARS.USES_DHCP == 1)
+    // makes sure that DHCP is used.
+    #if ( ipconfigUSE_DHCP != 0 )
     {
-        return eDHCPContinue;
+        if (PARS.USES_DHCP == 1)
+            return eDHCPContinue;
+        else
+            return eDHCPUseDefaults;
     }
-    else
+    #else
     {
         return eDHCPUseDefaults;
     }
+    #endif /* ipconfigUSE_DHCP */
+
 }
 
 // required for checking TCPIP random number generator

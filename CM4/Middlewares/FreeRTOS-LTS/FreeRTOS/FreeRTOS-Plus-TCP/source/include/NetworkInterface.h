@@ -50,7 +50,11 @@
 /* The following function is defined only when BufferAllocation_1.c is linked in the project. */
 void vNetworkInterfaceAllocateRAMToBuffers( NetworkBufferDescriptor_t pxNetworkBuffers[ ipconfigNUM_NETWORK_BUFFER_DESCRIPTORS ] );
 
-BaseType_t xGetPhyLinkStatus( struct xNetworkInterface * pxInterface );
+#if( ipconfigIPv4_BACKWARD_COMPATIBLE != 1 )
+    BaseType_t xGetPhyLinkStatus( struct xNetworkInterface * pxInterface );
+#else
+    BaseType_t xGetPhyLinkStatus( void );
+#endif
 
 #define MAC_IS_MULTICAST( pucMACAddressBytes )    ( ( pucMACAddressBytes[ 0 ] & 1U ) != 0U )
 #define MAC_IS_UNICAST( pucMACAddressBytes )      ( ( pucMACAddressBytes[ 0 ] & 1U ) == 0U )

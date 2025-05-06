@@ -532,10 +532,9 @@ messages. */
 
 #define ipconfigCHECK_IP_QUEUE_SPACE			1
 
-#define ipconfigIPERF_DOES_ECHO_UDP		        0
-
+/********* iperf settings ********/
+#define USE_IPERF								0
 #define ipconfigIPERF_VERSION					3
-#define USE_IPERF								1
 
 #define ipconfigIPERF_PRIORITY_IPERF_TASK	( configTIMER_TASK_PRIORITY - 3 )
 #define ipconfigIPERF_HAS_UDP					1
@@ -550,6 +549,7 @@ messages. */
 
 /* The iperf module declares a character buffer to store its send data. */
 #define ipconfigIPERF_RECV_BUFFER_SIZE			( 12 * ipconfigTCP_MSS )
+/****************************** */
 
 #define ipconfigETHERNET_MINIMUM_PACKET_BYTES	( 60 )
 
@@ -576,9 +576,15 @@ number of messages that can be buffered at any one time. */
 
 #define ipconfigTCP_MEM_STATS_MAX_ALLOCATION	64
 
-// TODO: Remove this later, this is only to enable the old code to compile
-#define ipconfigIPv4_BACKWARD_COMPATIBLE 1
-#define ipconfigCOMPATIBLE_WITH_SINGLE 1
+// backward compatibility with the old FreeRTOS+TCP API functions.
+#define ipconfigIPv4_BACKWARD_COMPATIBLE 0
+
+#if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
+    #define ipconfigMULTI_INTERFACE 0
+    #define ipconfigCOMPATIBLE_WITH_SINGLE 1
+#else
+    #define ipconfigMULTI_INTERFACE 1
+#endif
 
 #ifdef __cplusplus
 } /* extern "C" */

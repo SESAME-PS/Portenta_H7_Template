@@ -533,6 +533,25 @@ static BaseType_t xSTM32H_GetPhyLinkStatus( NetworkInterface_t * pxInterface )
 
     return xReturn;
 }
+
+#if( ipconfigIPv4_BACKWARD_COMPATIBLE != 1 )
+    BaseType_t xGetPhyLinkStatus( struct xNetworkInterface * pxInterface ) 
+    {
+        return xSTM32H_GetPhyLinkStatus( pxInterface );
+    }
+#else
+    BaseType_t xGetPhyLinkStatus( void )
+    {
+        BaseType_t xReturn;
+        // Get endpoint to read network configuration
+        NetworkEndPoint_t * pxEndPoint;
+        /* Get the first end-point. */
+        pxEndPoint = FreeRTOS_FirstEndPoint( NULL );
+        
+        return xSTM32H_GetPhyLinkStatus( pxEndPoint->pxNetworkInterface );
+    }
+#endif
+
 /*-----------------------------------------------------------*/
 
 #if ( ipconfigIPv4_BACKWARD_COMPATIBLE != 0 )

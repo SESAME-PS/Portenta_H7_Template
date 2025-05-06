@@ -23,6 +23,7 @@
 #include "application_config.h"
 
 #include "stm32h747xx.h"
+#include "TCPIP.h"
 #include "ADC.h"
 #include "machine.h"
 #include "regulator.h"
@@ -291,7 +292,7 @@ static void char_write(const char s)
 {
 	uint32_t trialCount = 0;
 
-	while (CDC_Transmit_HS(&s, 1) == USBD_BUSY)
+	while (CDC_Transmit_HS((uint8_t *)&s, 1) == USBD_BUSY)
     {   
         vTaskDelay(1);
         trialCount++;
@@ -315,6 +316,7 @@ static void _os_show_statistics(void)
     
     uint32_t ulIPAddress, ulNetMask, ulGatewayAddress, ulDNSServerAddress;
     char cBuffer[ 16 ];
+    BaseType_t linkStatus = pdFALSE;
 
     /* Make sure the write buffer does not contain a string. */
     szList1[0] = ( char ) 0x00;
@@ -337,9 +339,26 @@ static void _os_show_statistics(void)
     str_write(szList2);
 
     /* Print out the network configuration, which may have come from a DHCP
-        server. */
-    //TODO::Re-enable and fix
-    if (FreeRTOS_IsNetworkUp() == pdPASS)
+    server. */
+    #if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
+	{
+		FreeRTOS_GetAddressConfiguration( &ulIPAddress, &ulNetMask, &ulGatewayAddress, &ulDNSServerAddress );
+        linkStatus = xGetPhyLinkStatus();
+	}
+	#else
+	{
+		// Get endpoint to read network configuration
+		NetworkEndPoint_t * pxEndPoint;
+		/* Get the first end-point. */
+		pxEndPoint = FreeRTOS_FirstEndPoint( NULL );
+
+		FreeRTOS_GetEndPointConfiguration( &ulIPAddress, &ulNetMask, &ulGatewayAddress, &ulDNSServerAddress, pxEndPoint );
+        linkStatus = xGetPhyLinkStatus( pxEndPoint->pxNetworkInterface );
+	}
+	#endif /* ipconfigIPv4_BACKWARD_COMPATIBLE */
+
+
+    if (linkStatus == pdTRUE)
     {
         sprintf(szList1, "\r\nPhy Link UP\r\n");
     }
@@ -349,9 +368,17 @@ static void _os_show_statistics(void)
     }
     str_write(szList1);
     
-    FreeRTOS_GetAddressConfiguration( &ulIPAddress, &ulNetMask, &ulGatewayAddress, &ulDNSServerAddress );
+    str_write("IP Address: ");
     FreeRTOS_inet_ntoa( ulIPAddress, cBuffer );
-    str_write("IP Address:  ");
+    str_write(cBuffer);
+    str_write("\n\rNet mask:   ");
+    FreeRTOS_inet_ntoa( ulNetMask, cBuffer );
+    str_write(cBuffer);
+    str_write("\n\rGateway:    ");
+    FreeRTOS_inet_ntoa( ulGatewayAddress, cBuffer );
+    str_write(cBuffer);
+    str_write("\n\rDNS server: ");
+    FreeRTOS_inet_ntoa( ulDNSServerAddress, cBuffer );
     str_write(cBuffer);
     str_write("\n\n\r");
 

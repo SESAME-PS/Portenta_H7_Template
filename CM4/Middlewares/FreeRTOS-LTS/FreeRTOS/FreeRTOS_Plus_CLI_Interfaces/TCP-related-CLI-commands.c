@@ -305,9 +305,7 @@ void vRegisterTCPCLICommands( void )
 
 static BaseType_t prvDisplayIPConfig( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
 {
-static BaseType_t xIndex = 0;
-BaseType_t xReturn;
-uint32_t ulAddress;
+	uint32_t ulIPAddress, ulNetMask, ulGatewayAddress, ulDNSServerAddress;
 
 	/* Remove compile time warnings about unused parameters, and check the
 	write buffer is not NULL.  NOTE - for simplicity, this example assumes the
@@ -316,50 +314,40 @@ uint32_t ulAddress;
 	( void ) xWriteBufferLen;
 	configASSERT( pcWriteBuffer );
 
-	switch( xIndex )
+	#if ( ipconfigIPv4_BACKWARD_COMPATIBLE == 1 )
 	{
-		case 0 :
-			FreeRTOS_GetAddressConfiguration( &ulAddress, NULL, NULL, NULL );
-			sprintf( pcWriteBuffer, "\r\nIP address " );
-			xReturn = pdTRUE;
-			xIndex++;
-			break;
-
-		case 1 :
-			FreeRTOS_GetAddressConfiguration( NULL, &ulAddress, NULL, NULL );
-			sprintf( pcWriteBuffer, "\r\nNet mask " );
-			xReturn = pdTRUE;
-			xIndex++;
-			break;
-
-		case 2 :
-			FreeRTOS_GetAddressConfiguration( NULL, NULL, &ulAddress, NULL );
-			sprintf( pcWriteBuffer, "\r\nGateway address " );
-			xReturn = pdTRUE;
-			xIndex++;
-			break;
-
-		case 3 :
-			FreeRTOS_GetAddressConfiguration( NULL, NULL, NULL, &ulAddress );
-			sprintf( pcWriteBuffer, "\r\nDNS server address " );
-			xReturn = pdTRUE;
-			xIndex++;
-			break;
-
-		default :
-			ulAddress = 0;
-			sprintf( pcWriteBuffer, "\r\n\r\n" );
-			xReturn = pdFALSE;
-			xIndex = 0;
-			break;
+		FreeRTOS_GetAddressConfiguration( &ulIPAddress, &ulNetMask, &ulGatewayAddress, &ulDNSServerAddress );
 	}
-
-	if( ulAddress != 0 )
+	#else
 	{
-		FreeRTOS_inet_ntoa( ulAddress, ( &( pcWriteBuffer[ strlen( pcWriteBuffer ) ] ) ) );
-	}
+		// Get endpoint to read network configuration
+		NetworkEndPoint_t * pxEndPoint;
+		/* Get the first end-point. */
+		pxEndPoint = FreeRTOS_FirstEndPoint( NULL );
 
-	return xReturn;
+		FreeRTOS_GetEndPointConfiguration( &ulIPAddress, &ulNetMask, &ulGatewayAddress, &ulDNSServerAddress, pxEndPoint );
+	}
+	#endif /* ipconfigIPv4_BACKWARD_COMPATIBLE */
+
+	sprintf( pcWriteBuffer, "\r\nIP address " );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	FreeRTOS_inet_ntoa( ulIPAddress, pcWriteBuffer );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	sprintf( pcWriteBuffer, "\r\nNet mask " );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	FreeRTOS_inet_ntoa( ulNetMask, pcWriteBuffer );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	sprintf( pcWriteBuffer, "\r\nGateway address " );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	FreeRTOS_inet_ntoa( ulGatewayAddress, pcWriteBuffer );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	sprintf( pcWriteBuffer, "\r\nDNS server address " );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	FreeRTOS_inet_ntoa( ulDNSServerAddress, pcWriteBuffer );
+	pcWriteBuffer += strlen(pcWriteBuffer);
+	sprintf( pcWriteBuffer, "\r\n\r\n" );
+
+	return pdFALSE;
 }
 /*-----------------------------------------------------------*/
 
