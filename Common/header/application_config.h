@@ -212,7 +212,7 @@ extern reply_t PARAMETERS_ERROR;
     // Task stack size
     #define UDP_CLI_TASK_STACK_SIZE     6 * configMINIMAL_STACK_SIZE
     // Port for UDP telnet interface
-    #define UDP_CLI_PORT                2009
+    #define UDP_CLI_PORT                2007
 #endif
 
 /**************** Firmware Download ***********************/

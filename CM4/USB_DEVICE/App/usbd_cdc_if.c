@@ -297,7 +297,7 @@ static int8_t CDC_Receive_HS(uint8_t* Buf, uint32_t *Len)
   is bitwise ORed with the interrupt status - ensuring bits that are already
   set are not overwritten. */
   xTaskNotifyFromISR( xCreatedAppUSBCLITask,
-                              &RxChar,
+                              (uint32_t) &RxChar,
                               eSetValueWithOverwrite,
                               &xHigherPriorityTaskWoken );
 
@@ -345,7 +345,7 @@ uint8_t CDC_Transmit_HS(uint8_t* Buf, uint16_t Len)
   */
 static int8_t CDC_TransmitCplt_HS(uint8_t *Buf, uint32_t *Len, uint8_t epnum)
 {
-  uint8_t result = USBD_OK;
+  int8_t result = USBD_OK;
   /* USER CODE BEGIN 14 */
   UNUSED(Buf);
   UNUSED(Len);

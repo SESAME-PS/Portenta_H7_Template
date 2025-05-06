@@ -1092,7 +1092,7 @@ static void vClearOptionBit( volatile uint32_t * pulValue,
             }
         }
 
-        return xCount;
+        return (size_t)xCount;
     }
 #endif /* if ( ipconfigHAS_PRINTF != 0 ) */
 /*-----------------------------------------------------------*/

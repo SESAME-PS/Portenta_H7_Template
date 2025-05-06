@@ -1,0 +1,23 @@
+WinDump for reading UDP packets from the controller
+Usage:
+	WinDump -v -A udp port 2403
+    ncat.exe can be used for this, and it is actually better:
+    ncat -vvvulp 2403 (3 levels of verbose to separate lines)
+
+Telnet (putty or whatever (ncat.exe))
+IP	get the IP from the serial link (Speed 115200 baud)
+Ports:
+	UDP CLI			UDP	2007 (not used)
+	TCP CLI			TCP	2008
+	TCP Datastream		TCP	2009
+	Log Dump		TCP	2010
+	UDP Datastream		UDP	2011
+	Firmware Download	TCP	2025
+	UDP Logging		UDP	2403
+	Telent			TCP	23 (not used)
+	TCP Echo Client 	TCP	32002 (not enabled)
+	
+
+Devices:
+	Default testing IP address 10.1.22.208
+

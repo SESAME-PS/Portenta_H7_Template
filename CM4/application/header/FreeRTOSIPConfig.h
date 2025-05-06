@@ -495,10 +495,10 @@ the performance of other TCP/IP stack activity. */
  * broadcast address, although broadcast messages can be blocked by switches and routers.
  * If not defined, the local broadcast address will be used, e.g. 192.168.0.255
 */
-#define configUDP_LOGGING_ADDR0 192
-#define configUDP_LOGGING_ADDR1 168
-#define configUDP_LOGGING_ADDR2 8
-#define configUDP_LOGGING_ADDR3 100
+#define configUDP_LOGGING_ADDR0 10
+#define configUDP_LOGGING_ADDR1 1
+#define configUDP_LOGGING_ADDR2 22
+#define configUDP_LOGGING_ADDR3 96
 
 /* Prototype for the function used to print out.  In this case the standard
 UDP logging facility is used. */
@@ -519,6 +519,9 @@ messages. */
 #define ipconfigHAS_PRINTF   0
 #if( ipconfigHAS_PRINTF == 1 )
     #define FreeRTOS_printf(X)   lUDPLoggingPrintf X
+    /* define whether UDP logging is used on or not
+    * port is define in FreeRTOSIPConfig.h  */
+    #define mainCREATE_UDP_LOGGING_TASK     1
 #endif
 
 #define ipconfigFTP_ZERO_COPY_ALIGNED_WRITES	0

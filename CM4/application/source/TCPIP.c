@@ -20,7 +20,7 @@
 #include "FreeRTOS_DHCP.h"
 #include "NetworkInterface.h"
 #include "NetworkBufferManagement.h"
-//#include "UDPLoggingPrintf.h"
+#include "UDPLoggingPrintf.h"
 #include "FreeRTOSTimer.h"
 
 #if (USE_IPERF == 1)
@@ -32,9 +32,6 @@
 /* The maximum time to wait for a closing socket to close. */
 #define cmdSHUTDOWN_DELAY	( pdMS_TO_TICKS( 5000 ) )
 
-/* define whether UDP logging is used on or not
- * port is define in FreeRTOSIPConfig.h  */
-#define mainCREATE_UDP_LOGGING_TASK     0
 
 /* Define names that will be used for DNS, LLMNR and NBNS searches.  This allows
 mainHOST_NAME to be used when the IP address is not known.  For example

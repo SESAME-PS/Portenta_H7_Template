@@ -271,7 +271,7 @@ static void str_write(const char *s)
 {
 	uint32_t trialCount = 0;
 
-    while (CDC_Transmit_HS((uint8_t *)s, strlen(s)) == USBD_BUSY) 
+    while (CDC_Transmit_HS((uint8_t *)s, (uint16_t) strlen(s)) == USBD_BUSY)
     {   
         vTaskDelay(1);
         trialCount++;
