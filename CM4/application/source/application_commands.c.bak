@@ -417,7 +417,7 @@ bool processSysCommand(sys_command_t command, uint32_t value, reply_t *reply)
                     break;
                 case command_READ_FLASH:
                     // Read parameters stored in flash
-                    vReadFromFlash();
+                    vReadParametersFromFlash();
                     *reply = SYS_COMMAND_OK;
                     return true;
                     break;
@@ -425,7 +425,7 @@ bool processSysCommand(sys_command_t command, uint32_t value, reply_t *reply)
                     // write parameters to flash
                     if ( (get_machine_state() == machine_state_OFF) || (get_machine_state() == machine_state_INTERLOCK))
                     {
-                        vWritetoFlash();
+                        vWriteParametersToFlash();
                         *reply = SYS_COMMAND_OK;
                         vTaskDelay(portTICK_RATE_MS * 5);
                         HAL_NVIC_SystemReset();

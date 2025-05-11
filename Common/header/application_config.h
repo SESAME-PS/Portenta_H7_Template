@@ -32,6 +32,14 @@
     #define CONF_BOARD_ENABLE_CACHE
 #endif
 
+/****************************************************
+ ********** Power On reset definitions **************
+ ****************************************************/
+// value to be stored in order to detect reset has occured in the previous run
+
+#define RESET_DETECT_FLAG_VALUE    0xABC123E0
+#define FIRST_RESET_DELAY_MS       5000
+
 /* set TESTING to 1 to be able to control the DAC and I/O values directly */
 #define TESTING                     0
 /* if TESTING is enabled do you want the calibration procedure to be enabled?
@@ -55,8 +63,8 @@
 #define xTaskMessageWait(message)   xTaskNotifyWait( 0xffffffff, 0xffffffff, message, portMAX_DELAY)
 
 // gpio_set_pin_level helper macro
-#define set_pin(pin, level)         HAL_GPIO_WritePin(LED_G_GPIO_Port, pin, level)
-#define get_pin(pin)                HAL_GPIO_ReadPin(LED_G_GPIO_Port, pin)
+#define set_pin(port, pin, level)   HAL_GPIO_WritePin(port, pin, level)
+#define get_pin(port, pin)          HAL_GPIO_ReadPin(port, pin)
 
 // set and unset bit helper macro
 #define set_bit(register, mask)     register |= mask
@@ -104,11 +112,13 @@
 /************************
  **** FLASH Settings ****
  ************************/
-#define FLASH_CHUNK_SIZE            256    // This is in bits, maximum allowed programming buffer for flash at a time
-#define FLASH_BYTES_PER_CHUNK       (FLASH_CHUNK_SIZE / 8)
-#define FLASH_CHUNKS_PER_BANK       (FLASH_BANK_SIZE / FLASH_BYTES_PER_CHUNK)   // This is in bytes
-#define FLASH_CHUNKS_PER_SECTOR     (FLASH_SECTOR_SIZE / FLASH_BYTES_PER_CHUNK)   // This is in bytes
-#define FLASH_PARS_PER_CHUNK        (FLASH_BYTES_PER_CHUNK / sizeof(uint32_t))
+#define FLASH_CHUNK_SIZE                256    // This is in bits, maximum allowed programming buffer for flash at a time
+#define FLASH_BYTES_PER_CHUNK           (FLASH_CHUNK_SIZE / 8)
+#define FLASH_CHUNKS_PER_BANK           (FLASH_BANK_SIZE / FLASH_BYTES_PER_CHUNK)   // This is in bytes
+#define FLASH_CHUNKS_PER_SECTOR         (FLASH_SECTOR_SIZE / FLASH_BYTES_PER_CHUNK)   // This is in bytes
+#define FLASH_PARS_PER_CHUNK            (FLASH_BYTES_PER_CHUNK / sizeof(uint32_t))
+#define FLASH_PARS_MARKER               0xAE01234C
+#define DEFAULT_DEVICE_ID               (uint32_t)(0xFFFFFFFF - 0x000000AA)         // Some unique ID for the device as a default
 
 /************************
  ***** I2C Settings *****
@@ -159,7 +169,7 @@ extern reply_t PARAMETERS_ERROR;
 // Task Priority
 #define TCP_CLI_TASK_PRIORITY           tskIDLE_PRIORITY + 5
 // Task stack size
-#define TCP_CLI_TASK_STACK_SIZE         3 * configMINIMAL_STACK_SIZE
+#define TCP_CLI_TASK_STACK_SIZE         6 * configMINIMAL_STACK_SIZE
 // Task name
 #define TCP_CLI_TASK_NAME               "[A] TCP CLI"
 // Port for TCP telnet interface
@@ -183,13 +193,30 @@ extern reply_t PARAMETERS_ERROR;
 // Task name
 #define UDP_DATASTREAM_TASK_NAME        "[A] UDP DSTREAM"
 // Port for UDP socket interface
-#define UDP_DATASTREAM_PORT             2011
+#define UDP_DATASTREAM_PORT             2010
+
+/**************** TCP Debug CLI ***********************/
+#define TCP_DEBUG_LOG_TASK_CREATE           1
+#if( TCP_DEBUG_LOG_TASK_CREATE == 1 )
+    // Task Priority
+    #define TCP_DEBUG_LOG_TASK_PRIORITY     tskIDLE_PRIORITY + 8
+    // Task stack size
+    #define TCP_DEBUG_LOG_TASK_STACK_SIZE   8 * configMINIMAL_STACK_SIZE
+    // Task name
+    #define TCP_DEBUG_LOG_TASK_NAME         "[A] TCP DEBUG CLI"
+    // Port for TCP telnet interface
+    #define TCP_DEBUG_LOG_PORT              2020
+    // maximum message size
+    #define DEBUG_MAX_MESSAGE_SIZE          400
+    // Queue size
+    #define TCPDebugQueue_SIZE              16
+#endif
 
 /**************** USB CLI ***********************/
 // Task Priority
 #define USB_CLI_TASK_PRIORITY           (tskIDLE_PRIORITY + 1)
 // Task stack size
-#define USB_CLI_TASK_STACK_SIZE         ( 4 * configMINIMAL_STACK_SIZE )
+#define USB_CLI_TASK_STACK_SIZE         ( 10 * configMINIMAL_STACK_SIZE )
 // Task name
 #define USB_CLI_TASK_NAME               "[A] USB CLI"
 
@@ -197,7 +224,7 @@ extern reply_t PARAMETERS_ERROR;
 // Task Priority
 #define USB_INFO_TASK_STACK_PRIORITY    (tskIDLE_PRIORITY + 1)
 // Task stack size
-#define USB_INFO_TASK_STACK_SIZE        ( 4 * configMINIMAL_STACK_SIZE )
+#define USB_INFO_TASK_STACK_SIZE        ( 6 * configMINIMAL_STACK_SIZE )
 // Task name
 #define USB_INFO_TASK_NAME              "[A] USB Info"
 
@@ -258,7 +285,7 @@ extern reply_t PARAMETERS_ERROR;
     // number of bits to shift for general status register
     #define LOG_DUMP_STATUS_BIT_SHIFT   16
     // Port for TCP socket
-    #define LOG_DUMP_PORT               2010
+    #define LOG_DUMP_PORT               2011
 
 /**************** State Machine **********************/
     // Task Priority
@@ -304,6 +331,20 @@ extern reply_t PARAMETERS_ERROR;
     #define REGULATOR_TASK_NAME         "[A] Regulator"
     // number of bits to shift for general status register
     #define REGULATOR_STATUS_BIT_SHIFT  12
+
+/**************** sd card logger ***********************/
+// Task Priority
+#define SDCARD_LOGGER_STACK_PRIORITY      configMAX_PRIORITIES - 1
+// Task stack size
+#define SDCARD_LOGGER_STACK_SIZE          ( 15 * configMINIMAL_STACK_SIZE )
+// Task name
+#define SDCARD_LOGGER_NAME                "[A] SDCard Logger"
+// wait time at boot
+#define SDCARD_LOGGER_BOOT_WAIT           pdMS_TO_TICKS(5 * 1000)    // 30 seconds wait until log starts
+// new entry interval
+#define SDCARD_LOGGER_NEW_ENTRY_INTERVAL  pdMS_TO_TICKS(2 * 1000)     // 2 seconds
+// new file interval
+#define SDCARD_LOGGER_NEW_FILE_INTERVAL   pdMS_TO_TICKS(7200 * 1000)	//pdMS_TO_TICKS(1000 * 3600)  // 1 hour
 
 /**************** LEDs toggling **********************/
 // Task Priority, set it to highest priority

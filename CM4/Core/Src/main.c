@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
+#include "fatfs.h"
 #include "tim.h"
 #include "gpio.h"
 #include "fmc.h"
@@ -43,10 +44,14 @@
 #include "application_config.h"
 #include "ADC.h"
 #include "firmware.h"
+#include "TCPDebugLog.h"
 
 #include "usb_device.h"
 #include "application_config.h"
 
+#include "sdmmc.h"
+#include "QSPI.h"
+#include "sdcard_logger.h"
 
 #include "FreeRTOS.h"
 #include "task.h"
@@ -77,22 +82,13 @@
 /* USER CODE BEGIN PV */
 extern  const char * cm4_code_start; /* section containing CM4 Code */
 
+volatile uint32_t SD_card_detected;
+
 unsigned char sdram_data[1000] __attribute__((section(".sdram")));
 
-reply_t SYS_COMMAND_OK;
-reply_t READ_REGISTER_OK;
-reply_t WRITE_REGISTER_OK;
-reply_t READ_PARAMETER_OK;
-reply_t WRITE_PARAMETER_OK;
-reply_t CONTROL_INTERFACE_OK;
-reply_t SYS_COMMAND_ERROR;
-reply_t INPUT_TYPE_ERROR;
-reply_t PACKET_SIZE_ERROR;
-reply_t ADDRESS_OUT_OF_RANGE_ERROR;
-reply_t PERMISSION_ERROR;
-reply_t CONTROL_INTERFACE_ERROR;
-reply_t SYNTAX_ERROR;
-reply_t PARAMETERS_ERROR;
+// a persistent indicator for power on reset after applying power for the first time
+uint32_t resetDetectFlag __attribute__( (section( ".noinit_data" ) ) );
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -165,6 +161,28 @@ int main(void)
   // wait for perephirals to properly start
   HAL_Delay(10);
 
+  // This must be initialized after initializing sdram
+  QSPI_Init();
+  
+  // a modified version of uSD card initialization that does not get stuck if no sd card present
+  // initialize to zero, if a card is detected it will be 1;
+  SD_card_detected = 0;
+  MX_SDMMC2_SD_Init_User();
+
+  // an example of writing to sd card
+  // sdWriteTest();
+
+  // automatic power reset on power up, sometimes needed for the first time
+  // if ( resetDetectFlag != RESET_DETECT_FLAG_VALUE )
+  // {
+  //   resetDetectFlag = RESET_DETECT_FLAG_VALUE;
+
+  //   // do the expected delay before resetting
+  //   HAL_Delay(FIRST_RESET_DELAY_MS);
+
+  //   HAL_NVIC_SystemReset();
+  // }
+
   /* Enable USB PHY pin */
   __HAL_RCC_GPIOJ_CLK_ENABLE();
   GPIO_InitTypeDef  gpio_usb_init_structure;
@@ -183,35 +201,11 @@ int main(void)
   // Must be called only after 3.1V power supply has setlled and the PJ_4 is pulled high
   MX_USB_DEVICE_Init();
 
+  // an example of writing to sd card
+  // sdWriteTest();
+
   /* initialize control interfaces error and their respective strings */    
-  SYS_COMMAND_OK.val                        = SYS_COMMAND_OK_REPLY_VAL;
-  strcat(SYS_COMMAND_OK.string,               SYS_COMMAND_OK_REPLY_STRING);
-  READ_REGISTER_OK.val                      = READ_REGISTER_OK_REPLY_VAL;
-  strcat(READ_REGISTER_OK.string,             READ_REGISTER_OK_REPLY_STRING);
-  WRITE_REGISTER_OK.val                     = WRITE_REGISTER_OK_REPLY_VAL;
-  strcat(WRITE_REGISTER_OK.string,            WRITE_REGISTER_OK_REPLY_STRING);
-  READ_PARAMETER_OK.val                     = READ_PARAMETER_OK_REPLY_VAL;
-  strcat(READ_PARAMETER_OK.string,            READ_PARAMETER_OK_REPLY_STRING);
-  WRITE_PARAMETER_OK.val                    = WRITE_PARAMETER_OK_REPLY_VAL;
-  strcat(WRITE_PARAMETER_OK.string,           WRITE_PARAMETER_OK_REPLY_STRING);
-  CONTROL_INTERFACE_OK.val                  = CONTROL_INTERFACE_OK_REPLY_VAL;
-  strcat(CONTROL_INTERFACE_OK.string,         CONTROL_INTERFACE_OK_REPLY_STRING);
-  SYS_COMMAND_ERROR.val                     = SYS_COMMAND_ERROR_REPLY_VAL;
-  strcat(SYS_COMMAND_ERROR.string,            SYS_COMMAND_ERROR_REPLY_STRING);
-  INPUT_TYPE_ERROR.val                      = INPUT_TYPE_ERROR_REPLY_VAL;
-  strcat(INPUT_TYPE_ERROR.string,             INPUT_TYPE_ERROR_REPLY_STRING);
-  PACKET_SIZE_ERROR.val                     = PACKET_SIZE_ERROR_REPLY_VAL;
-  strcat(PACKET_SIZE_ERROR.string,            PACKET_SIZE_ERROR_REPLY_STRING);
-  ADDRESS_OUT_OF_RANGE_ERROR.val            = ADDRESS_OUT_OF_RANGE_ERROR_REPLY_VAL;
-  strcat(ADDRESS_OUT_OF_RANGE_ERROR.string,   ADDRESS_OUT_OF_RANGE_ERROR_REPLY_STRING);
-  PERMISSION_ERROR.val                      = PERMISSION_ERROR_REPLY_VAL;
-  strcat(PERMISSION_ERROR.string,             PERMISSION_ERROR_REPLY_STRING);
-  CONTROL_INTERFACE_ERROR.val               = CONTROL_INTERFACE_ERROR_REPLY_VAL;
-  strcat(CONTROL_INTERFACE_ERROR.string,      CONTROL_INTERFACE_ERROR_REPLY_STRING);
-  SYNTAX_ERROR.val                          = SYNTAX_ERROR_REPLY_VAL;
-  strcat(SYNTAX_ERROR.string,                 SYNTAX_ERROR_REPLY_STRING);
-  PARAMETERS_ERROR.val                      = PARAMETERS_ERROR_REPLY_VAL;
-  strcat(PARAMETERS_ERROR.string,             PARAMETERS_ERROR_REPLSTRING);
+  initializeReplies();
 
   // initialize parameters and read them from Flash, must be done before any application code
   init_Parameters();
@@ -227,9 +221,13 @@ int main(void)
 
   // Task for toggling LED periodically
   task_app_led_create();
+
   // start Tasks to handle USB serial link
   usb_uart_start();
 
+  // Start sdcard logging task
+  task_app_sdcard_logger_create();
+  
   startFreeRTOSTaskTimers();
   
   /* Start scheduler */
@@ -251,6 +249,33 @@ int main(void)
 	  HAL_Delay(200);
   }
   /* USER CODE END 3 */
+}
+
+/**
+  * @brief Peripherals Common Clock Configuration
+  * @retval None
+  */
+void PeriphCommonClock_Config(void)
+{
+  RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
+
+  /** Initializes the peripherals clock
+  */
+  PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_SDMMC|RCC_PERIPHCLK_SPI2;
+  PeriphClkInitStruct.PLL2.PLL2M = 5;
+  PeriphClkInitStruct.PLL2.PLL2N = 72;
+  PeriphClkInitStruct.PLL2.PLL2P = 4;
+  PeriphClkInitStruct.PLL2.PLL2Q = 3;
+  PeriphClkInitStruct.PLL2.PLL2R = 2;
+  PeriphClkInitStruct.PLL2.PLL2RGE = RCC_PLL2VCIRANGE_2;
+  PeriphClkInitStruct.PLL2.PLL2VCOSEL = RCC_PLL2VCOWIDE;
+  PeriphClkInitStruct.PLL2.PLL2FRACN = 0;
+  PeriphClkInitStruct.SdmmcClockSelection = RCC_SDMMCCLKSOURCE_PLL2;
+  PeriphClkInitStruct.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL2;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
+  {
+    Error_Handler();
+  }
 }
 
 /* USER CODE BEGIN 4 */

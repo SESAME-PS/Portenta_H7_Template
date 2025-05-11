@@ -82,28 +82,28 @@ static void readInputs(void)
 {    
     // read inputs to register
 
-    if (get_pin(PS_FLT_MON))
+    if (get_pin(LED_G_GPIO_Port, PS_FLT_MON))
         set_bit(REGS.DIG_INPUTS,    PS_FLT_MON_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  PS_FLT_MON_BIT);
-    if (get_pin(PS_INTERLOCK_MON))
+    if (get_pin(LED_G_GPIO_Port, PS_INTERLOCK_MON))
         set_bit(REGS.DIG_INPUTS,    PS_INTERLOCK_MON_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  PS_INTERLOCK_MON_BIT);
-    if (get_pin(PS_MAINS_MON))
+    if (get_pin(LED_G_GPIO_Port, PS_MAINS_MON))
         set_bit(REGS.DIG_INPUTS,    PS_MAINS_MON_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  PS_MAINS_MON_BIT);
-    if (get_pin(PS_CC_CV_MON))
+    if (get_pin(LED_G_GPIO_Port, PS_CC_CV_MON))
         set_bit(REGS.DIG_INPUTS,    PS_CC_CV_MON_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  PS_CC_CV_MON_BIT);
-    if (get_pin(PS_ON_MON))
+    if (get_pin(LED_G_GPIO_Port, PS_ON_MON))
         set_bit(REGS.DIG_INPUTS,    PS_ON_MON_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  PS_ON_MON_BIT);
 
-    if (get_pin(VAC_INTERLOCK))
+    if (get_pin(LED_G_GPIO_Port, VAC_INTERLOCK))
         set_bit(REGS.DIG_INPUTS,    VAC_INTERLOCK_BIT);
     else
         unset_bit(REGS.DIG_INPUTS,  VAC_INTERLOCK_BIT);
@@ -115,13 +115,13 @@ static void checkInterlocks(void)
          (REGS.SUPERVISOR_STATE == supervisor_state_INTERLOCK) )
     {
         // external interlock
-        if (!get_pin(VAC_INTERLOCK))
+        if (!get_pin(LED_G_GPIO_Port, VAC_INTERLOCK))
         {
             setInterlock(EXTERNAL_INTERLOCK_BIT);
         }
 
         // PS Fault Monitor interlock
-        if (!get_pin(PS_FLT_MON))
+        if (!get_pin(LED_G_GPIO_Port, PS_FLT_MON))
         {    
             setInterlock(PS_PS_FAULT_INTERLOCK_BIT);
         }
@@ -183,15 +183,15 @@ static void checkInterlocks(void)
             }    
         }
 
-        set_pin(PS_OFF_CTRL, REGS.DIG_OUTPUTS & (1 << 8));
-        set_pin(PS_ON_CTRL, REGS.DIG_OUTPUTS & (1 << 9));
-        set_pin(PS_INHBT_CTRL, REGS.DIG_OUTPUTS & (1 << 10));
-        set_pin(PS_REMOTE_CTRL, REGS.DIG_OUTPUTS & (1 << 11));
-        set_pin(PS_INTERLOCK_CTRL, REGS.DIG_OUTPUTS & (1 << 12));
+        set_pin(LED_G_GPIO_Port, PS_OFF_CTRL, REGS.DIG_OUTPUTS & (1 << 8));
+        set_pin(LED_G_GPIO_Port, PS_ON_CTRL, REGS.DIG_OUTPUTS & (1 << 9));
+        set_pin(LED_G_GPIO_Port, PS_INHBT_CTRL, REGS.DIG_OUTPUTS & (1 << 10));
+        set_pin(LED_G_GPIO_Port, PS_REMOTE_CTRL, REGS.DIG_OUTPUTS & (1 << 11));
+        set_pin(LED_G_GPIO_Port, PS_INTERLOCK_CTRL, REGS.DIG_OUTPUTS & (1 << 12));
 
         #if (ENABLE_CAL == 0)
-            set_pin(ADC_CAL, REGS.DIG_OUTPUTS & (1 << 16));
-            set_pin(ADC_3V_GND, REGS.DIG_OUTPUTS & (1 << 17));
+            set_pin(LED_G_GPIO_Port, ADC_CAL, REGS.DIG_OUTPUTS & (1 << 16));
+            set_pin(LED_G_GPIO_Port, ADC_3V_GND, REGS.DIG_OUTPUTS & (1 << 17));
         #endif
     }
 #endif

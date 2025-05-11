@@ -44,10 +44,12 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 /* Specify the memory areas */
 MEMORY
 {
-  FLASH   (rx)  : ORIGIN = 0x08100000, LENGTH = 1024K   /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
-  RAM     (xrw) : ORIGIN = 0x24008000, LENGTH = 480K    /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */ 
-  RAM_S3     (xrw) : ORIGIN = 0x30040000, LENGTH = 32K     /* This includes SRAM3 */
-  RAM_ADC (xrw) : ORIGIN = 0x30000000, LENGTH = 256K    /* This includes SRAM1 and SRAM2 */
+  FLASH     (rx)  : ORIGIN = 0x08100000, LENGTH = 1024K - 128K  /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
+  USR_FLASH (rx)  : ORIGIN = 0x080E0000, LENGTH = 128K          /* The last 128k of flash bank1 is used to store system data */
+  RAM       (xrw) : ORIGIN = 0x24008000, LENGTH = 480K          /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */ 
+  RAM_S3    (xrw) : ORIGIN = 0x30040000, LENGTH = 32K           /* This includes SRAM3 */
+  RAM_ADC   (xrw) : ORIGIN = 0x30000000, LENGTH = 256K          /* This includes SRAM1 and SRAM2 (shared between cores) */
+  SDRAM     (rw)  : ORIGIN = 0xC0000000, LENGTH = 8M            /* External SRAM attached to the controller on the PORTENTA H7 (shared between cores) */
 }
 
 /* Define output sections */
@@ -60,6 +62,16 @@ SECTIONS
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
   } >FLASH
+
+  /* User data section at the end of the flash to store parameters data etc. */
+  .usr_flash (NOLOAD):
+  {
+    . = ALIGN(4);
+    _user_flash_start = .; /* create a global symbol at user_data start */
+    KEEP(*(.usr_flash))
+    . = ALIGN(4);
+    _user_flash_end = .;  /* create a global symbol at user_data end */
+  } >USR_FLASH
 
   /* The program code and other data goes into FLASH */
   .text :
@@ -179,7 +191,14 @@ SECTIONS
     . = ALIGN(8);
   } >RAM
 
-
+    /* External SDRAM */
+  .sdram (NOLOAD):
+  {
+    PROVIDE_HIDDEN (__sdram_start = .);
+    KEEP (*(SORT(.sdram.*)))
+    KEEP (*(.sdram*))
+    PROVIDE_HIDDEN (__sdram_end = .);
+  } >SDRAM
 
   /* Remove information from the standard libraries */
   /DISCARD/ :

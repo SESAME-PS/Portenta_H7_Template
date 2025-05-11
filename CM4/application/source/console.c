@@ -31,6 +31,7 @@
 #include "logger.h"
 #include "ps.h"
 #include "registers.h"
+#include "QSPI.h"
 
 /* Dimensions the buffer into which input characters are placed. */
 #define cmdUART_MAX_INPUT_SIZE	60
@@ -50,14 +51,17 @@ TaskHandle_t xCreatedAppUSBInfoTask;
 /*
  * Various buffers used by the command line interpreter.
  */
-static char cOutputString[ cmdUART_MAX_OUTPUT_SIZE ] __attribute__( ( section( ".dtcmram" ), aligned( 8 ) ) );
-static char cInputString[ cmdUART_MAX_INPUT_SIZE ] __attribute__( ( section( ".dtcmram" ), aligned( 8 ) ) );
+static char cOutputString[ cmdUART_MAX_OUTPUT_SIZE ];
+static char cInputString[ cmdUART_MAX_INPUT_SIZE ];
 
 /* Const messages output by the command console. */
 static const char * const pcNewLine = "\r\n";
 
 /* variable used for storing Boot Swap Status */
 uint32_t bootSwapped;
+
+/* sdram test register for storing time in seconds */
+uint32_t sdram_time_register __attribute__( ( section( ".sdram" ), aligned( 8 ) ) );
 
 /**
  * \brief Dump statistics to console
@@ -232,10 +236,25 @@ static void prvAppUSBInfoTask(void *p)
     HAL_FLASHEx_OBGetConfig(&OBInit);
     bootSwapped = (OBInit.USERConfig & OB_SWAP_BANK_ENABLE)>> FLASH_OPTSR_SWAP_BANK_OPT_Pos;
 
+    // erase qspi flash
+    // QSPI_demo(3, 0);
+    // vTaskDelay(25);
+
+    // write to qspi flash
+    // QSPI_demo(2, 0);
+    // vTaskDelay(1);
+
+    // read from qspi flash in direct memory mode
+    QSPI_demo(4, 0);
+
+    vTaskDelay(1);
+
+
     for (;;) {
         
         if (UART_mutex_take()) 
             {
+                sdram_time_register = (uint32_t) fGetRunTimeCounterValueInSeconds();
                 _os_show_statistics();
                 UART_mutex_give();
             }
@@ -313,6 +332,8 @@ static void _os_show_statistics(void)
 {
     // create two buffers to alternate between them so that USB does not mix data
     static char szList1[1024], szList2[1024];
+      // QSPI memory location
+    uint8_t *qspiPointer = (uint8_t *)QSPI_BASE_ADDRESS;
     
     uint32_t ulIPAddress, ulNetMask, ulGatewayAddress, ulDNSServerAddress;
     char cBuffer[ 16 ];
@@ -410,8 +431,18 @@ static void _os_show_statistics(void)
     sprintf(szList1, "Warnings: %lu \r\n", REGS.WARNINGS);
     str_write(szList1);
 
-    sprintf(szList1, "This is Bank %lu \n", bootSwapped);
+    sprintf(szList1, "\rThis is Bank %lu \r\n", bootSwapped);
     str_write(szList1);
+
+    // print SDRAM test register
+    sprintf(szList2, "SDRAM timer register: %lu \r\n", sdram_time_register);
+    str_write(szList2);
+
+    // print QSPI Flash Registers
+    str_write("QSPI Flash Data:\r\n");
+    str_write("[0]\t\t[1]\t\t[2]\t\t[3]\t\t[4]\t\t[5]\r\n");
+    sprintf(szList2, "%u\t\t%u\t\t%u\t\t%u\t\t%u\t\t%u\r\n\n", *qspiPointer++, *qspiPointer++, *qspiPointer++, *qspiPointer++, *qspiPointer++, *qspiPointer++);
+    str_write(szList2);
 
     str_write("--- Press ENTER to stop the info print\r\n");
 

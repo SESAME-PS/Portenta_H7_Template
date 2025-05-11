@@ -45,6 +45,21 @@ volatile uint32_t TCPDatastreamTaskNumber;
 volatile uint32_t UDPDatastreamTaskNumber;
 volatile uint32_t TCP_CLITaskNumber;
 
+reply_t SYS_COMMAND_OK;
+reply_t READ_REGISTER_OK;
+reply_t WRITE_REGISTER_OK;
+reply_t READ_PARAMETER_OK;
+reply_t WRITE_PARAMETER_OK;
+reply_t CONTROL_INTERFACE_OK;
+reply_t SYS_COMMAND_ERROR;
+reply_t INPUT_TYPE_ERROR;
+reply_t PACKET_SIZE_ERROR;
+reply_t ADDRESS_OUT_OF_RANGE_ERROR;
+reply_t PERMISSION_ERROR;
+reply_t CONTROL_INTERFACE_ERROR;
+reply_t SYNTAX_ERROR;
+reply_t PARAMETERS_ERROR;
+
 /*************************************
     CLI commands callback functions
  ************************************/
@@ -149,6 +164,11 @@ void vRegisterApplicationCLICommands( void )
     FreeRTOS_CLIRegisterCommand( &GeneralStateRead );
     FreeRTOS_CLIRegisterCommand( &GeneralStateReadString );
     vRegisterTaskStats_CLICommands();
+
+    if (SD_card_detected == 1)
+    {
+        vRegisterFileManagerCLICommands();
+    }
 }
 /*-----------------------------------------------------------*/
 
@@ -267,65 +287,68 @@ static BaseType_t prvFirmwareResetCommand( char *pcWriteBuffer, size_t xWriteBuf
     
     FLASH_OBProgramInitTypeDef OBInit;
     
-    HAL_FLASH_OB_Unlock();
-
-    /* Get the Dual boot configuration status */
-    HAL_FLASHEx_OBGetConfig(&OBInit);
-
-    /* Get FLASH_WRP_SECTORS write protection status */
-    OBInit.Banks     = FLASH_BANK_1;
-    HAL_FLASHEx_OBGetConfig(&OBInit);
-
-    /* Check Swap FLASH banks  status */
-    if ((OBInit.USERConfig & OB_SWAP_BANK_ENABLE) == OB_SWAP_BANK_DISABLE)
+    if (controllingTaskNumber == pxGetCurrentTaskNumber())
     {
-        /*Swap to bank2 */
-        /*Set OB SWAP_BANK_OPT to swap Bank2*/
-        OBInit.OptionType = OPTIONBYTE_USER;
-        OBInit.USERType   = OB_USER_SWAP_BANK;
-        OBInit.USERConfig = OB_SWAP_BANK_ENABLE;
-        // HAL_FLASHEx_OBProgram(&OBInit);
+        HAL_FLASH_OB_Unlock();
 
-        /* Launch Option bytes loading */
-        // HAL_FLASH_OB_Launch();
+        /* Get the Dual boot configuration status */
+        HAL_FLASHEx_OBGetConfig(&OBInit);
 
-        /*
-        as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
-        Instruction cache must be invalidated after bank switching to ensure that
-        CPU will fetch correct instructions from the FLASH. This is only needed for
-        cm7, cm4 has no cache.
-        */
-        // SCB_InvalidateICache();
+        /* Get FLASH_WRP_SECTORS write protection status */
+        OBInit.Banks     = FLASH_BANK_1;
+        HAL_FLASHEx_OBGetConfig(&OBInit);
+
+        /* Check Swap FLASH banks  status */
+        if ((OBInit.USERConfig & OB_SWAP_BANK_ENABLE) == OB_SWAP_BANK_DISABLE)
+        {
+            /*Swap to bank2 */
+            /*Set OB SWAP_BANK_OPT to swap Bank2*/
+            OBInit.OptionType = OPTIONBYTE_USER;
+            OBInit.USERType   = OB_USER_SWAP_BANK;
+            OBInit.USERConfig = OB_SWAP_BANK_ENABLE;
+            // HAL_FLASHEx_OBProgram(&OBInit);
+
+            /* Launch Option bytes loading */
+            // HAL_FLASH_OB_Launch();
+
+            /*
+            as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
+            Instruction cache must be invalidated after bank switching to ensure that
+            CPU will fetch correct instructions from the FLASH. This is only needed for
+            cm7, cm4 has no cache.
+            */
+            // SCB_InvalidateICache();
+        }
+        else
+        {
+            /* Swap to bank1 */
+            /*Set OB SWAP_BANK_OPT to swap Bank1*/
+            OBInit.OptionType = OPTIONBYTE_USER;
+            OBInit.USERType = OB_USER_SWAP_BANK;
+            OBInit.USERConfig = OB_SWAP_BANK_DISABLE;
+            // HAL_FLASHEx_OBProgram(&OBInit);
+
+            /* Launch Option bytes loading */
+            // HAL_FLASH_OB_Launch();
+
+            /*
+            as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
+            Instruction cache must be invalidated after bank switching to ensure that
+            CPU will fetch correct instructions from the FLASH. This is only needed for
+            cm7, cm4 has no cache.
+            */
+            // SCB_InvalidateICache();
+        }
+
+        HAL_NVIC_SystemReset();
+
+        // anything from here after makes no sense, but I like keeping code consistent :P
+        strcpy(pcWriteBuffer, SYS_COMMAND_OK.string);
     }
     else
     {
-        /* Swap to bank1 */
-        /*Set OB SWAP_BANK_OPT to swap Bank1*/
-        OBInit.OptionType = OPTIONBYTE_USER;
-        OBInit.USERType = OB_USER_SWAP_BANK;
-        OBInit.USERConfig = OB_SWAP_BANK_DISABLE;
-        // HAL_FLASHEx_OBProgram(&OBInit);
-
-        /* Launch Option bytes loading */
-        // HAL_FLASH_OB_Launch();
-
-        /*
-        as the  CPU is executing from the FLASH Bank1, and the I-Cache is enabled :
-        Instruction cache must be invalidated after bank switching to ensure that
-        CPU will fetch correct instructions from the FLASH. This is only needed for
-        cm7, cm4 has no cache.
-        */
-        // SCB_InvalidateICache();
+        strcpy(pcWriteBuffer, CONTROL_INTERFACE_ERROR.string);
     }
-
-
-
-
-
-    HAL_NVIC_SystemReset();
-
-    // anything from here after makes no sense, but I like keeping code consistent :P
-    strcpy(pcWriteBuffer, SYS_COMMAND_OK.string);
 
     /* There is no more data to return after this single string, so return
     pdFALSE. */
@@ -417,26 +440,17 @@ bool processSysCommand(sys_command_t command, uint32_t value, reply_t *reply)
                     break;
                 case command_READ_FLASH:
                     // Read parameters stored in flash
-                    vReadFromFlash();
+                    vReadParametersFromFlash(&PARS);
                     *reply = SYS_COMMAND_OK;
                     return true;
                     break;
                 case command_WRITE_FLASH:
                     // write parameters to flash
-                    if ( (get_machine_state() == machine_state_OFF) || (get_machine_state() == machine_state_INTERLOCK))
-                    {
-                        vWritetoFlash();
-                        *reply = SYS_COMMAND_OK;
-                        vTaskDelay(portTICK_RATE_MS * 5);
-                        HAL_NVIC_SystemReset();
-                        return true;
-                    }
-                    else
-                    {
-                        *reply = SYS_COMMAND_ERROR;
-                        return true;
-                    }
-                    
+                    vWriteParametersToFlash(&PARS, ERASE_FLASH);
+                    *reply = SYS_COMMAND_OK;
+                    // no need to reset the system as it is safe to write to flash while running
+                    // HAL_NVIC_SystemReset();
+                    return true;
                     break;
                 case command_CALIBRATE_ADC:
                     if ( (REGS.MACHINE_STATE == machine_state_OFF) || (REGS.MACHINE_STATE == machine_state_INTERLOCK) )
@@ -564,4 +578,37 @@ bool processControlInterfaceCommand()
         REGS.CONTROL_INTERFACE = control_UNDECIDED;
         return false;
     }
+}
+
+void initializeReplies(void)
+{
+  /* initialize control interfaces error and their respective strings */    
+  SYS_COMMAND_OK.val                        = SYS_COMMAND_OK_REPLY_VAL;
+  strcat(SYS_COMMAND_OK.string,               SYS_COMMAND_OK_REPLY_STRING);
+  READ_REGISTER_OK.val                      = READ_REGISTER_OK_REPLY_VAL;
+  strcat(READ_REGISTER_OK.string,             READ_REGISTER_OK_REPLY_STRING);
+  WRITE_REGISTER_OK.val                     = WRITE_REGISTER_OK_REPLY_VAL;
+  strcat(WRITE_REGISTER_OK.string,            WRITE_REGISTER_OK_REPLY_STRING);
+  READ_PARAMETER_OK.val                     = READ_PARAMETER_OK_REPLY_VAL;
+  strcat(READ_PARAMETER_OK.string,            READ_PARAMETER_OK_REPLY_STRING);
+  WRITE_PARAMETER_OK.val                    = WRITE_PARAMETER_OK_REPLY_VAL;
+  strcat(WRITE_PARAMETER_OK.string,           WRITE_PARAMETER_OK_REPLY_STRING);
+  CONTROL_INTERFACE_OK.val                  = CONTROL_INTERFACE_OK_REPLY_VAL;
+  strcat(CONTROL_INTERFACE_OK.string,         CONTROL_INTERFACE_OK_REPLY_STRING);
+  SYS_COMMAND_ERROR.val                     = SYS_COMMAND_ERROR_REPLY_VAL;
+  strcat(SYS_COMMAND_ERROR.string,            SYS_COMMAND_ERROR_REPLY_STRING);
+  INPUT_TYPE_ERROR.val                      = INPUT_TYPE_ERROR_REPLY_VAL;
+  strcat(INPUT_TYPE_ERROR.string,             INPUT_TYPE_ERROR_REPLY_STRING);
+  PACKET_SIZE_ERROR.val                     = PACKET_SIZE_ERROR_REPLY_VAL;
+  strcat(PACKET_SIZE_ERROR.string,            PACKET_SIZE_ERROR_REPLY_STRING);
+  ADDRESS_OUT_OF_RANGE_ERROR.val            = ADDRESS_OUT_OF_RANGE_ERROR_REPLY_VAL;
+  strcat(ADDRESS_OUT_OF_RANGE_ERROR.string,   ADDRESS_OUT_OF_RANGE_ERROR_REPLY_STRING);
+  PERMISSION_ERROR.val                      = PERMISSION_ERROR_REPLY_VAL;
+  strcat(PERMISSION_ERROR.string,             PERMISSION_ERROR_REPLY_STRING);
+  CONTROL_INTERFACE_ERROR.val               = CONTROL_INTERFACE_ERROR_REPLY_VAL;
+  strcat(CONTROL_INTERFACE_ERROR.string,      CONTROL_INTERFACE_ERROR_REPLY_STRING);
+  SYNTAX_ERROR.val                          = SYNTAX_ERROR_REPLY_VAL;
+  strcat(SYNTAX_ERROR.string,                 SYNTAX_ERROR_REPLY_STRING);
+  PARAMETERS_ERROR.val                      = PARAMETERS_ERROR_REPLY_VAL;
+  strcat(PARAMETERS_ERROR.string,             PARAMETERS_ERROR_REPLSTRING);
 }

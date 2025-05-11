@@ -5,6 +5,7 @@
  *  Author: Sofian.jafar
  */ 
 
+#include <TCPDebugLog.h>
 #include "TCPIP.h"
 #include "application_config.h"
 //#include "console.h"
@@ -44,9 +45,6 @@ defined here will be used if ipconfigUSE_DHCP is 0, or if ipconfigUSE_DHCP is
 1 but a DHCP server could not be contacted.  See the online documentation for
 more information.  http://www.FreeRTOS.org/tcp */
 
-/* Default MAC address configuration. */
-const uint8_t ucMACAddress[ 6 ] = { configMAC_ADDR0, configMAC_ADDR1, configMAC_ADDR2, configMAC_ADDR3, configMAC_ADDR4, configMAC_ADDR5 };
-
 void TCPIP_init(void)
 {
     // Initialize FreeRTOS+TCP parameters
@@ -54,6 +52,9 @@ void TCPIP_init(void)
     uint8_t ucNetMask[ 4 ] = { (uint8_t)PARS.NET_MASK[0], (uint8_t)PARS.NET_MASK[1], (uint8_t)PARS.NET_MASK[2], (uint8_t)PARS.NET_MASK[3] };
     uint8_t ucGatewayAddress[ 4 ] = { (uint8_t)PARS.GATEWAY_ADDR[0], (uint8_t)PARS.GATEWAY_ADDR[1], (uint8_t)PARS.GATEWAY_ADDR[2], (uint8_t)PARS.GATEWAY_ADDR[3] };
     uint8_t ucDNSServerAddress[ 4 ] = { (uint8_t)PARS.DNS_SERVER_ADDR[0], (uint8_t)PARS.DNS_SERVER_ADDR[1], (uint8_t)PARS.DNS_SERVER_ADDR[2], (uint8_t)PARS.DNS_SERVER_ADDR[3] };
+    
+    /* MAC address configuration. */
+    uint8_t ucMACAddress[ 6 ] = { PARS.MAC_ADDR[0], PARS.MAC_ADDR[1], PARS.MAC_ADDR[2], PARS.MAC_ADDR[3], PARS.MAC_ADDR[4], PARS.MAC_ADDR[5] };
     
 #if( ipconfigIPv4_BACKWARD_COMPATIBLE != 1 )
 
@@ -262,6 +263,15 @@ uint32_t ulApplicationGetNextSequenceNumber( uint32_t ulSourceAddress,
             task_app_TCP_datastream_create();
             task_app_UDP_datastream_create();
             task_app_log_dump_create();
+
+            #if ( TCP_DEBUG_LOG_TASK_CREATE == 1 )
+				{
+                    /* creation of TCPDebugQueue */
+                    TCPDebugQueueHandle = xQueueCreate(TCPDebugQueue_SIZE, DEBUG_MAX_MESSAGE_SIZE);
+					/* Create the task that handles the CLI. */
+					task_app_TCP_Debug_Log_create();
+				}
+			#endif
             
             #if (USE_IPERF == 1)
                 vIPerfInstall();

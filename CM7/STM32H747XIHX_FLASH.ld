@@ -54,11 +54,11 @@ MEMORY
   CM4_FLASH (rx)  : ORIGIN = 0x080C0000, LENGTH = 128K  /* The second to last 128Kbytes are used to stor CM4 program */
   USR_FLASH (rx)  : ORIGIN = 0x080E0000, LENGTH = 128K  /* The last 128k of the first 1024kB of flash is used to store user data */
   RAM       (xrw) : ORIGIN = 0x24000000, LENGTH = 32K  /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */
-  RAM_ADC   (xrw) : ORIGIN = 0x10000000, LENGTH = 256K  /* This includes SRAM1 and SRAM2 */
+  RAM_ADC   (xrw) : ORIGIN = 0x10000000, LENGTH = 256K  /* This includes SRAM1 and SRAM2 (shared between cores) */
   /* RAM_D3    (xrw) : ORIGIN = 0x38000000, LENGTH = 64K   /* This is SRAM4 - Used by CM4*/
   DTCMRAM   (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
   ITCMRAM   (xrw) : ORIGIN = 0x00000000, LENGTH = 64K
-  SDRAM (rw)     : ORIGIN = 0xC0000000, LENGTH = 8M     /* External SRAM attached to the controller on the PORTENTA H7 */
+  SDRAM     (rw)  : ORIGIN = 0xC0000000, LENGTH = 8M     /* External SRAM attached to the controller on the PORTENTA H7 (shared between cores) */
 }
 
 /* Sections */
@@ -289,10 +289,14 @@ SECTIONS
   cm4_code_end = .;
   } > CM4_FLASH
 
-  /* External SDRAM */
-  .sdram (NOLOAD) : {
- 	*(.sdram)
-  } > SDRAM
+    /* External SDRAM */
+  .sdram (NOLOAD):
+  {
+    PROVIDE_HIDDEN (__sdram_start = .);
+    KEEP (*(SORT(.sdram.*)))
+    KEEP (*(.sdram*))
+    PROVIDE_HIDDEN (__sdram_end = .);
+  } >SDRAM
 
   /* Remove information from the compiler libraries */
   /DISCARD/ :

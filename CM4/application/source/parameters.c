@@ -21,15 +21,30 @@
 /* Other includes. */
 #include "printf.h"
 #include "application_config.h"
-//#include "driver_init.h"
+#include "gpio.h"
 #include "application_commands.h"
+#include "main.h"
 
+#define PARAMETERS_FLASH_SECTOR FLASH_SECTOR_7
+#define PARAMETERS_FLASH_BANK   FLASH_BANK_2
+#define FLASH_BYTE_ALIGNMENT    32
 
 // Parameters to be used by the system, must be 32 bits aligned to be written to Flash properly
-parameters_t PARS __attribute__( ( section( ".dtcmram" ), aligned( 32 ) ) );
+parameters_t PARS;
 
-// parameters stored in flash, all flash storage must be aligned to the size of the chunk
-parameters_t flashParameters __attribute__( ( section(".usr_flash" ) , aligned(256)));
+// A pointer to the last valid parameters in flash 
+static parameters_t *flashParameters = NULL;
+static uint32_t     parameters_t_aligned_size = 0;
+
+// The whole flash sector (used for user data), all flash storage must be aligned to the size of the chunk (256 bits = 32 bytes)
+uint8_t user_flash_region[FLASH_SECTOR_SIZE] __attribute__( ( section(".usr_flash" ) , aligned(FLASH_BYTE_ALIGNMENT)));
+
+typedef enum {
+	quickWriteReady,
+	quickWritten
+}quickWriteState_t;
+
+static quickWriteState_t quickwritestate = quickWriteReady;
 
 // Union used to read and write parameters as binary
 union Parameter
@@ -47,6 +62,8 @@ union Parameter
 static void     vRegisterParameters_CLICommands( void );
 
 static void     initialize_parameters_in_flash(void);
+
+static parameters_t* findLastValidParametersAddress(void);
 
 /*************************************
     CLI commands callback functions
@@ -134,35 +151,130 @@ uint32_t uGetParameter(uint32_t address, reply_t * reply)
 /*
  * write parameters struct to flash
  */
-void vWritetoFlash(void)
+void vWriteParametersToFlash(parameters_t * parList, erase_flash_t erase)
 {
-    // parameters_t emptyPars __attribute__((aligned(32)));
+    // find the last valid parameters address in the flash
+    if (flashParameters == NULL)
+    {
+        flashParameters = findLastValidParametersAddress();
+    }
+
+    // read the last write count and increment it if it is not zero
+    if (PARS.PARAMETERS_SETS_IN_FLASH == 0)
+    {
+        PARS.PARAMETERS_SETS_IN_FLASH = 1;
+    }
+    else
+    {
+        PARS.PARAMETERS_SETS_IN_FLASH = flashParameters->PARAMETERS_SETS_IN_FLASH + 1;
+    }
+
     HAL_FLASH_Unlock();
 
-    // First must erase the flash sector in order to write to it
-    FLASH_Erase_Sector(FLASH_SECTOR_7, FLASH_BANK_1, VOLTAGE_RANGE_2);
+    // check if the flash is being erased or not
+    if (erase == ERASE_FLASH)
+    {
+        // Check if there's enough space to write at least 2 new sets of data
+        if ( ( (uint32_t)(flashParameters) + 2 * (uint32_t)parameters_t_aligned_size) >
+                                            (uint32_t)&user_flash_region[FLASH_SECTOR_SIZE - 1])
+        {
+            // erase whole sector as we have fully filled it
+            FLASH_Erase_Sector(PARAMETERS_FLASH_SECTOR, PARAMETERS_FLASH_BANK, VOLTAGE_RANGE_2);
+            // reset the flash data pointer
+            flashParameters = (parameters_t*)&user_flash_region[0];
+            // reset the parameters count
+            PARS.PARAMETERS_SETS_IN_FLASH = 1;
+        }
+
+        // flash can be written quickly now
+        quickwritestate = quickWriteReady;
+    }
+    else if (quickwritestate == quickWritten) // if written quickly previously do not write again
+    {
+    	return;
+    }
+    else // flash is being written without erase, this is to indicate this
+    {
+    	quickwritestate = quickWritten;
+    }
+
+    // set the pointer to the new write position
+    flashParameters = (parameters_t *) ((uint32_t) flashParameters + parameters_t_aligned_size);
+
+    // write the marker in order to detect the memory location
+    PARS.PARAMETERS_INITIALIZATION_MARKER = FLASH_PARS_MARKER;
 
     // flash is programmed in chunks at a time so program it accordingly
-    for (uint16_t i = 0; i < PARAMETER_COUNT; i++) // TODO: Fix this, last parameters will not be used if they are less than 8.
+    for ( uint32_t i = 0; i < PARAMETERS_T_SIZE; i++ )
     {
-        if (i % ( FLASH_PARS_PER_CHUNK ) == 0)
+        if ( i % ( FLASH_BYTES_PER_CHUNK ) == 0 )
         {
-            // HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, ((uint32_t) &flashParameters) + sizeof(uint32_t) * i, ((uint32_t)&emptyPars) + sizeof(uint32_t) * i);
-            HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, ((uint32_t) &flashParameters) + sizeof(uint32_t) * i, ((uint32_t)&PARS) + sizeof(uint32_t) * i);
+            HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, 
+                              ((uint32_t)flashParameters) + i,               // starting address of every 256bit aligned chunk of flash data
+                              ((uint32_t)parList) + i);                       // starting address of corresponding flash data in ram
         }
     }
-    
-//    HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, ((uint32_t) &flashParameters), ((uint32_t) &PARS));
 
+    
     HAL_FLASH_Lock();
 }
 
-/*
- * read parameters struct from flash
+/**
+ * @brief Reads the flash parameters by copying the parameters stored in flash to RAM.
+ *
+ * This function copies the parameters stored in the flash memory to the RAM. The parameters
+ * in RAM can then be used and modified by the system. The parameters in flash are aligned
+ * to 32 bytes, while the parameters in RAM are aligned to 4 bytes.
+ *
+ * @return void
  */
-void vReadFromFlash(void)
+void vReadParametersFromFlash(parameters_t * parList)
 {
-    PARS = flashParameters;
+    // find the last valid parameters address in the flash sector
+    if (flashParameters == NULL)
+    {
+        flashParameters = findLastValidParametersAddress();
+    }
+    
+    // read the flash sector into the parameters struct
+    memcpy((void *)parList, (void *)flashParameters, sizeof(parameters_t));
+}
+
+/**
+ * @brief Finds the last valid parameters location in flash memory.
+ *
+ * This function searches for the last occurrence of valid parameters in the flash sector by:
+ * - Calculating aligned size of parameters structure (PARAMETERS_T_SIZE + alignment padding)
+ * - Scanning flash sector in aligned chunks
+ * - Validating each chunk by checking PARAMETERS_INITIALIZATION_MARKER against FLASH_PARS_MARKER
+ * - If no valid parameters found, returns base address of flash sector
+ *
+ * @return parameters_t* Pointer to the last valid parameters structure in flash
+ *                      If no valid parameters found, returns pointer to start of flash sector
+ */
+
+parameters_t* findLastValidParametersAddress(void)
+{
+    parameters_t* lastVlidParameterAddress = NULL;
+
+    parameters_t_aligned_size = PARAMETERS_T_SIZE + (FLASH_BYTE_ALIGNMENT - (PARAMETERS_T_SIZE % FLASH_BYTE_ALIGNMENT));
+    // search for valid flash parameters starting at the beginning of the flash sector
+    for (size_t offset = 0; offset < FLASH_SECTOR_SIZE; offset += parameters_t_aligned_size)
+    {
+        parameters_t* entry = (parameters_t*)&user_flash_region[offset];
+        // check if this location has a valid parameter struct
+        if (entry->PARAMETERS_INITIALIZATION_MARKER == FLASH_PARS_MARKER)
+        {
+            lastVlidParameterAddress = entry;
+        }
+    }
+
+    // if flash parameters not found then use the base address as a starting point
+    if (lastVlidParameterAddress == NULL)
+    {
+        lastVlidParameterAddress = (parameters_t*)&user_flash_region[0];
+    }
+    return lastVlidParameterAddress;
 }
 
 static BaseType_t prvwrite_Parameter( char *pcWriteBuffer, size_t xWriteBufferLen, const char *pcCommandString )
@@ -316,12 +428,34 @@ void vRegisterParameters_CLICommands( void )
 
 void init_Parameters(void)
 {
-    initialize_parameters_in_flash();
+    // detect the reset button pressed for at least 0.5s
+    // TODO: check if this value is correct
+	int64_t resetButtonCounter = 10000;
+	while ( (get_pin(MEMORY_RESET_GPIO_Port, MEMORY_RESET_Pin) == GPIO_PIN_RESET) && (resetButtonCounter > 0) )
+	{
+		resetButtonCounter--;
+	}
+
+	// check if reset button was pressed for 5 seconds
+	if (resetButtonCounter <= 0)
+	{
+		// reinitialize all values
+		initialize_parameters_in_flash();
+	}
+    else // if reset button was not pressed, then find last valid parameters
+    {
+        // read the last valid parameters from flash
+        flashParameters = findLastValidParametersAddress();
+    }
+    
+    // Check if parameters are initialized, if not then initialize them with defaults
+    if (flashParameters->PARAMETERS_INITIALIZATION_MARKER != FLASH_PARS_MARKER)
+    {
+        initialize_parameters_in_flash();
+    }
     
     // read stored parameters to be used
-    // TODO: check if flash is empty, if so initialize it with default values
-    // TODO: reenabele this after writing to flash is enabled
-    // vReadFromFlash();
+    vReadParametersFromFlash(&PARS);
 
     // register all commands for parameter handling
     vRegisterParameters_CLICommands();
@@ -329,6 +463,9 @@ void init_Parameters(void)
 
 void initialize_parameters_in_flash()
 {
+    // set all parameters to zero
+    PARS = (const parameters_t){ 0 };
+
     PARS.I_PS_PS_MAX                       = 15;
     PARS.V_PS_PS_MAX                       = 20;
     PARS.I_PS_MAX                          = 8;
@@ -411,12 +548,27 @@ void initialize_parameters_in_flash()
     PARS.NET_MASK[2]                        = configNET_MASK2;
     PARS.NET_MASK[3]                        = configNET_MASK3;
 
+    // generate a random sequence for the MAC address
+    PARS.MAC_ADDR[0]                        = 0x62;
+    // do not remove the following lines, they make sure the MAC address is valid
+    PARS.MAC_ADDR[0]                        = PARS.MAC_ADDR[0] & 0xFE; // unicast device bit0 = (0 unicast, 1 multicacst)
+    PARS.MAC_ADDR[0]                        = PARS.MAC_ADDR[0] | 0x02; // Locally adminstred MAC (not globally unique) bit1 = (0 globally unique, 1 locally adminstered)
+    PARS.MAC_ADDR[1]                        = uxRand() & 0xFF;
+    PARS.MAC_ADDR[2]                        = uxRand() & 0xFF;
+    PARS.MAC_ADDR[3]                        = uxRand() & 0xFF;
+    PARS.MAC_ADDR[4]                        = uxRand() & 0xFF;
+    PARS.MAC_ADDR[5]                        = uxRand() & 0xFF;
+
     PARS.FILTER_COEFFS[0]                   = 1;
     PARS.FILTER_COEFFS[1]                   = 0;
     PARS.FILTER_COEFFS[2]                   = 0;
     PARS.FILTER_COEFFS[3]                   = 0;
     PARS.FILTER_COEFFS[4]                   = 0;
+    
+    PARS.PARAMETERS_SETS_IN_FLASH           = 0;
+    PARS.DEVICE_ID                          = DEFAULT_DEVICE_ID;
+    PARS.PARAMETERS_INITIALIZATION_MARKER   = FLASH_PARS_MARKER;
 
     // TODO: enable writing to flash later
-    // vWritetoFlash();
+    vWriteParametersToFlash(&PARS, ERASE_FLASH);
 }

@@ -41,7 +41,7 @@ extern "C" {
 
 /* Exported constants --------------------------------------------------------*/
 /* USER CODE BEGIN EC */
-
+extern volatile uint32_t SD_card_detected;
 /* USER CODE END EC */
 
 /* Exported macro ------------------------------------------------------------*/
@@ -59,8 +59,12 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define LED_R_Pin GPIO_PIN_5
 #define LED_R_GPIO_Port GPIOK
+#define uSD_CD_Pin GPIO_PIN_15
+#define uSD_CD_GPIO_Port GPIOH
 #define LED_G_Pin GPIO_PIN_6
 #define LED_G_GPIO_Port GPIOK
+#define MEMORY_RESET_Pin GPIO_PIN_13
+#define MEMORY_RESET_GPIO_Port GPIOC
 
 /* USER CODE BEGIN Private defines */
 

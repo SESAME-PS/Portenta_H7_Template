@@ -111,11 +111,11 @@ float read_I_GUN(void)   {return (read_ADC(PARS.I_GUN_ADC_CH,   PARS.ADC_AVERAGE
 //    }
 //
 //    // switch ADC inputs to calibration inputs
-//    set_pin(ADC_CAL, true);
+//    set_pin(LED_G_GPIO_Port, ADC_CAL, true);
 //
 //    /*** calibrate offset ***/
 //    // set ADC to GND
-//    set_pin(ADC_3V_GND, false);
+//    set_pin(LED_G_GPIO_Port, ADC_3V_GND, false);
 //
 //    vTaskDelay(portTICK_PERIOD_MS * 100);
 //
@@ -133,7 +133,7 @@ float read_I_GUN(void)   {return (read_ADC(PARS.I_GUN_ADC_CH,   PARS.ADC_AVERAGE
 //
 //    /*** calibrate gain ***/
 //    // set ADC to 3.0V
-//    set_pin(ADC_3V_GND, true);
+//    set_pin(LED_G_GPIO_Port, ADC_3V_GND, true);
 //
 //    vTaskDelay(portTICK_PERIOD_MS * 100);
 //
@@ -151,8 +151,8 @@ float read_I_GUN(void)   {return (read_ADC(PARS.I_GUN_ADC_CH,   PARS.ADC_AVERAGE
 //
 //    // switch ADC inputs back to normal
 //    // set ADC to GND
-//    set_pin(ADC_3V_GND, false);
-//    set_pin(ADC_CAL, false);
+//    set_pin(LED_G_GPIO_Port, ADC_3V_GND, false);
+//    set_pin(LED_G_GPIO_Port, ADC_CAL, false);
 //}
 
 // copy the calibration registers to parameters

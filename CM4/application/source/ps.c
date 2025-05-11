@@ -75,11 +75,11 @@ static void prvPSTask( void *pvParameters )
     //write_V_PS(0);
 
     // initialize outputs
-    set_pin(PS_OFF_CTRL     , false);	// low -> output open -> PS OFF command, does not accept ON command
-    set_pin(PS_ON_CTRL      , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
-    set_pin(PS_INHBT_CTRL   , false);   // low -> output open -> Inhibit disabled (inhibit is connected correctly in SCE2-AGPS -> not used)
-    set_pin(PS_REMOTE_CTRL  , true);	// high -> output grounded -> PS is in remote mode 
-    set_pin(PS_INTERLOCK_CTRL  , true); // low -> output open -> interlock disabled
+    set_pin(LED_G_GPIO_Port, PS_OFF_CTRL     , false);	// low -> output open -> PS OFF command, does not accept ON command
+    set_pin(LED_G_GPIO_Port, PS_ON_CTRL      , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
+    set_pin(LED_G_GPIO_Port, PS_INHBT_CTRL   , false);   // low -> output open -> Inhibit disabled (inhibit is connected correctly in SCE2-AGPS -> not used)
+    set_pin(LED_G_GPIO_Port, PS_REMOTE_CTRL  , true);	// high -> output grounded -> PS is in remote mode 
+    set_pin(LED_G_GPIO_Port, PS_INTERLOCK_CTRL  , true); // low -> output open -> interlock disabled
     
     // initialize state and control mode
     REGS.PS_STATE      = ps_state_UNDEFINED;
@@ -105,8 +105,8 @@ static void prvPSTask( void *pvParameters )
             case ps_message_ON:
                 if (REGS.PS_STATE == ps_state_OFF)
                 {       
-                    set_pin(PS_OFF_CTRL, true);    // high -> output grounded -> PS accepts ON command
-                    set_pin(PS_ON_CTRL , true);    // high -> output grounded -> PS ON command enabled
+                    set_pin(LED_G_GPIO_Port, PS_OFF_CTRL, true);    // high -> output grounded -> PS accepts ON command
+                    set_pin(LED_G_GPIO_Port, PS_ON_CTRL , true);    // high -> output grounded -> PS ON command enabled
                     REGS.PS_STATE      = ps_state_TRANSIENT;
                     ps_transient_state = ps_state_ON;
                     transient_counter   = 0;
@@ -115,8 +115,8 @@ static void prvPSTask( void *pvParameters )
             case ps_message_OFF:
                 if (REGS.PS_STATE == ps_state_ON)
                 {
-                    set_pin(PS_OFF_CTRL, false);     // low -> output open -> PS OFF command, does not accept ON command
-                    set_pin(PS_ON_CTRL , false);     // low -> output open -> PS ON command disabled (not necessary but nice to do)
+                    set_pin(LED_G_GPIO_Port, PS_OFF_CTRL, false);     // low -> output open -> PS OFF command, does not accept ON command
+                    set_pin(LED_G_GPIO_Port, PS_ON_CTRL , false);     // low -> output open -> PS ON command disabled (not necessary but nice to do)
                     REGS.PS_STATE      = ps_state_TRANSIENT;
                     ps_transient_state = ps_state_OFF;
                     transient_counter   = 0;
@@ -127,7 +127,7 @@ static void prvPSTask( void *pvParameters )
                      (REGS.PS_STATE == ps_state_INTERLOCK) ||
                      (REGS.PS_STATE == ps_state_LOCAL) )
                 {
-                    set_pin(PS_REMOTE_CTRL, true);    // high -> output grounded -> PS is in remote mode
+                    set_pin(LED_G_GPIO_Port, PS_REMOTE_CTRL, true);    // high -> output grounded -> PS is in remote mode
                     ps_control_mode = ps_control_REMOTE;
                     // reset the task to set it to a known state after setting remote control
                     xTaskNotify(xCreatedPsTask, ps_message_RESET, eSetValueWithOverwrite);
@@ -137,15 +137,15 @@ static void prvPSTask( void *pvParameters )
                 if ( (REGS.PS_STATE == ps_state_OFF) ||
                      (REGS.PS_STATE == ps_state_INTERLOCK) )
                 {
-                    set_pin(PS_REMOTE_CTRL, false);     // low -> output open -> PS is in local mode
+                    set_pin(LED_G_GPIO_Port, PS_REMOTE_CTRL, false);     // low -> output open -> PS is in local mode
                     REGS.PS_STATE   = ps_state_LOCAL;   
                     ps_control_mode = ps_control_LOCAL;
                 }
                 break;
             case ps_message_INTERLOCK:
-                set_pin(PS_INTERLOCK_CTRL  , false);   // low -> output open -> PS interlock command
-                set_pin(PS_OFF_CTRL        , false);   // low -> output open -> PS OFF command, does not accept ON command
-                set_pin(PS_ON_CTRL         , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
+                set_pin(LED_G_GPIO_Port, PS_INTERLOCK_CTRL  , false);   // low -> output open -> PS interlock command
+                set_pin(LED_G_GPIO_Port, PS_OFF_CTRL        , false);   // low -> output open -> PS OFF command, does not accept ON command
+                set_pin(LED_G_GPIO_Port, PS_ON_CTRL         , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
                 // set output values for power supply
                 // TODO: uncomment lines when DAC SPI is implemented
                 //write_V_PS(0);
@@ -161,9 +161,9 @@ static void prvPSTask( void *pvParameters )
                      (REGS.PS_STATE == ps_state_UNDEFINED) ||
                      (REGS.PS_STATE == ps_state_LOCAL) )
                 {
-                    set_pin(PS_INTERLOCK_CTRL  , true);    // high -> output short -> PS interlock disabled
-                    set_pin(PS_OFF_CTRL        , false);   // low -> output open -> PS OFF command, does not accept ON command
-                    set_pin(PS_ON_CTRL         , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
+                    set_pin(LED_G_GPIO_Port, PS_INTERLOCK_CTRL  , true);    // high -> output short -> PS interlock disabled
+                    set_pin(LED_G_GPIO_Port, PS_OFF_CTRL        , false);   // low -> output open -> PS OFF command, does not accept ON command
+                    set_pin(LED_G_GPIO_Port, PS_ON_CTRL         , false);   // low -> output open -> PS ON command disabled (not necessary but nice to do)
                     
                     // allow time for the power supply to reset the FAULT line
                     vTaskDelay(portTICK_RATE_MS * 100);
@@ -174,11 +174,11 @@ static void prvPSTask( void *pvParameters )
                 }
                 break;
             case ps_message_POLL:
-                ON_mon          = get_pin(PS_ON_MON);
-                MAINS_mon       = !get_pin(PS_MAINS_MON);
-                INTERLOCK_mon   = !get_pin(PS_INTERLOCK_MON);
-                FAULT_mon       = !get_pin(PS_FLT_MON);
-                CC_CV_mon       = !get_pin(PS_CC_CV_MON);
+                ON_mon          = get_pin(LED_G_GPIO_Port, PS_ON_MON);
+                MAINS_mon       = !get_pin(LED_G_GPIO_Port, PS_MAINS_MON);
+                INTERLOCK_mon   = !get_pin(LED_G_GPIO_Port, PS_INTERLOCK_MON);
+                FAULT_mon       = !get_pin(LED_G_GPIO_Port, PS_FLT_MON);
+                CC_CV_mon       = !get_pin(LED_G_GPIO_Port, PS_CC_CV_MON);
 
                 if (ON_mon)
                     set_bit(REGS.PS_STATUS, PS_STATUS_ON_BIT);

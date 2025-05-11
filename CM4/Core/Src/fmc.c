@@ -22,7 +22,84 @@
 #include "fmc.h"
 
 /* USER CODE BEGIN 0 */
+#include "stm32h7xx_hal_sdram.h"
 
+#define MICROPY_HW_SDRAM_REFRESH_RATE       (64) // ms
+
+#define SDRAM_TIMEOUT                            ((uint32_t)0xFFFF)
+#define SDRAM_MODEREG_BURST_LENGTH_1             ((uint16_t)0x0000)
+#define SDRAM_MODEREG_BURST_LENGTH_2             ((uint16_t)0x0001)
+#define SDRAM_MODEREG_BURST_LENGTH_4             ((uint16_t)0x0002)
+#define SDRAM_MODEREG_BURST_LENGTH_8             ((uint16_t)0x0004)
+#define SDRAM_MODEREG_BURST_TYPE_SEQUENTIAL      ((uint16_t)0x0000)
+#define SDRAM_MODEREG_BURST_TYPE_INTERLEAVED     ((uint16_t)0x0008)
+#define SDRAM_MODEREG_CAS_LATENCY_2              ((uint16_t)0x0020)
+#define SDRAM_MODEREG_CAS_LATENCY_3              ((uint16_t)0x0030)
+#define SDRAM_MODEREG_OPERATING_MODE_STANDARD    ((uint16_t)0x0000)
+#define SDRAM_MODEREG_WRITEBURST_MODE_PROGRAMMED ((uint16_t)0x0000)
+#define SDRAM_MODEREG_WRITEBURST_MODE_SINGLE     ((uint16_t)0x0200)
+
+static void sdram_init_seq(SDRAM_HandleTypeDef
+        *hsdram, FMC_SDRAM_CommandTypeDef *command)
+{
+    /* Program the SDRAM external device */
+    __IO uint32_t tmpmrd =0;
+
+    /* Step 3:  Configure a clock configuration enable command */
+    command->CommandMode            = FMC_SDRAM_CMD_CLK_ENABLE;
+    command->CommandTarget          = FMC_SDRAM_CMD_TARGET_BANK1;
+    command->AutoRefreshNumber      = 1;
+    command->ModeRegisterDefinition = 0;
+
+    /* Send the command */
+    HAL_SDRAM_SendCommand(hsdram, command, 0x1000);
+
+    /* Step 4: Insert 100 ms delay */
+    HAL_Delay(100);
+
+    /* Step 5: Configure a PALL (precharge all) command */
+    command->CommandMode            = FMC_SDRAM_CMD_PALL;
+    command->CommandTarget          = FMC_SDRAM_CMD_TARGET_BANK1;
+    command->AutoRefreshNumber      = 1;
+    command->ModeRegisterDefinition = 0;
+
+    /* Send the command */
+    HAL_SDRAM_SendCommand(hsdram, command, 0x1000);
+
+    /* Step 6 : Configure a Auto-Refresh command */
+    command->CommandMode            = FMC_SDRAM_CMD_AUTOREFRESH_MODE;
+    command->CommandTarget          = FMC_SDRAM_CMD_TARGET_BANK1;
+    command->AutoRefreshNumber      = 4;
+    command->ModeRegisterDefinition = 0;
+
+    /* Send the command */
+    HAL_SDRAM_SendCommand(hsdram, command, 0x1000);
+
+    /* Step 7: Program the external memory mode register */
+    tmpmrd = (uint32_t)0x0001 |
+        SDRAM_MODEREG_BURST_TYPE_SEQUENTIAL   |
+        SDRAM_MODEREG_CAS_LATENCY_2 |
+        SDRAM_MODEREG_OPERATING_MODE_STANDARD |
+        SDRAM_MODEREG_WRITEBURST_MODE_SINGLE;
+
+    command->CommandMode            = FMC_SDRAM_CMD_LOAD_MODE;
+    command->CommandTarget          = FMC_SDRAM_CMD_TARGET_BANK1;
+    command->AutoRefreshNumber      = 1;
+    command->ModeRegisterDefinition = tmpmrd;
+
+    /* Send the command */
+    HAL_SDRAM_SendCommand(hsdram, command, 0x1000);
+
+    /* Step 8: Set the refresh rate counter
+       RefreshRate = 64 ms / 8192 cyc = 7.8125 us/cyc
+       RefreshCycles = 7.8125 us * 90 MHz = 703
+       According to the formula on p.1665 of the reference manual,
+       we also need to subtract 20 from the value, so the target
+       refresh rate is 703 - 20 = 683.
+     */
+    #define REFRESH_COUNT (MICROPY_HW_SDRAM_REFRESH_RATE * 90000 / 8192 - 20)
+    HAL_SDRAM_ProgramRefreshRate(hsdram, REFRESH_COUNT);
+}
 /* USER CODE END 0 */
 
 SDRAM_HandleTypeDef hsdram1;
@@ -31,6 +108,7 @@ SDRAM_HandleTypeDef hsdram1;
 void MX_FMC_Init(void)
 {
   /* USER CODE BEGIN FMC_Init 0 */
+  FMC_SDRAM_CommandTypeDef command;
 
   /* USER CODE END FMC_Init 0 */
 
@@ -69,6 +147,8 @@ void MX_FMC_Init(void)
   }
 
   /* USER CODE BEGIN FMC_Init 2 */
+  //* SDRAM device configuration
+  sdram_init_seq(&hsdram1, &command);
 
   /* USER CODE END FMC_Init 2 */
 }

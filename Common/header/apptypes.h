@@ -386,12 +386,23 @@ typedef struct
     uint32_t    GATEWAY_ADDR[4];
     uint32_t    DNS_SERVER_ADDR[4];
     uint32_t    NET_MASK[4];
+    uint32_t    MAC_ADDR[6];
 
     // Device info
     uint32_t    DEVICE_ID;
 
     // Filter coefficients
-    float    FILTER_COEFFS[5];
+    float       FILTER_COEFFS[5];
+    
+    /*********************/
+    /***** read only *****/
+    /*********************/
+    
+    // This parameter is set automatically
+    uint32_t    PARAMETERS_SETS_IN_FLASH; // number of parameter sets in flash
+
+    // This parameter is set automatically, if this parameter is ever changed the settings will be reset to default
+    uint32_t    PARAMETERS_INITIALIZATION_MARKER;
 }parameters_t;
 #define PARAMETERS_T_SIZE   sizeof (parameters_t)
 #define PARAMETER_COUNT     PARAMETERS_T_SIZE / sizeof (uint32_t)
