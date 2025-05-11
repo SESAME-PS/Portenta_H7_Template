@@ -12,6 +12,7 @@ Ports:
     TCP Datastream      TCP	2009
     UDP Datastream      UDP	2010
     Log Dump            TCP	2011
+    TCP Debug           TCP 2020
     Firmware Download   TCP	2025
     UDP Logging         UDP	2403
     Telent              TCP	23 (not used)
