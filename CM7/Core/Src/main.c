@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "dma.h"
-#include "i2c.h"
 #include "memorymap.h"
 #include "spi.h"
 #include "tim.h"
@@ -68,171 +67,7 @@ static void MPU_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-// initialize the power management IC
-static int initPMIC(void)
-{
-  /* Setup power supply rails */
-  uint8_t data[2];
 
-  //initialize the PMIC registers:
-	// LDO2 to 1.8V
-  data[0]=0x4F;
-  data[1]=0x0;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  /* ATTENTION: if I write this register - the I2C is dead, read ChipID does not work anymore
-    * write this register as the last one!
-    */
-#if 0
-  data[0]=0x50;
-  data[1]=0xF;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-#endif
-
-  // LDO1 to 1.0V
-  data[0]=0x4c;
-  data[1]=0x5;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x4d;
-  data[1]=0xF;			//was 0x3
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  // LDO3 to 1.2V
-  data[0]=0x52;
-  data[1]=0x9;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x53;
-  data[1]=0xF;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  for (int i = 0; i < 100000; i++)
-    __NOP();
-
-  //charger LED off - duty cycle
-  data[0]=0x9C;
-  data[1]=(1 << 7);
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  // Disable charger led
-  data[0]=0x9E;
-  data[1]=(1 << 5);
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  for (int i = 0; i < 100000; i++)
-    __NOP();
-
-  // SW3: set 2A as current limit
-  // Helps keeping the rail up at wifi startup
-  data[0]=0x42;
-  data[1]=(2);
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  for (int i = 0; i < 100000; i++)
-    __NOP();
-
-  // Change VBUS INPUT CURRENT LIMIT to 1.5A
-  data[0]=0x94;
-  data[1]=(20 << 3);		//0xA0
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  // SW2 to 3.3V (SW2_VOLT) !!!
-  // this changes to 3.3V for MCU and board!
-  /* we can set here 3.3V, but:
-    * it has to be done before PMIC has started, when PMIC has entered RUN state,
-    * any write does not change anymore, so, it must be done as the very first initialization,
-    * resetting MCU does not help: PMIC is not reset, just via power cycle, so, this code
-    * must be the first done after power cycle, not later again
-    */
-  data[0]=0x38;
-  data[1]=0x7;			//7 = 3.3V, was 0x6 = 3.0V
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x39;
-  data[1]=0x6;			//6 = 3.0V, 7 = 3.3V, 5 = 2.5 - but I do not see it
-  /*
-    * it depends on SW1 config!:
-    * if SW1 0x32 is 0x06 (3.0V) : in STANDBY we see on SW2 2.7V
-    * if SW1 0x32 is 0x07 (3.0V) : in STANDBY we see correct SW2 3.0V
-    */
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x3A;
-  data[1]=0x6;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x3B;
-  data[1]=0xF;				//was 0xF - 0x1 to change to STANDBY voltage!
-  /* this allows to toggle via STANDBY (PJ0 = high) to standby voltage 3.0V - IT WORKS */
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  // SW1 to 3.3V (SW1_VOLT) !!!
-  /* no idea if RUN vs. STANDBY works on SW1 (does not look like)
-    * this is SW1 as VCAP - MCU digital voltage supply
-    */
-  data[0]=0x32;
-  data[1]=0x7;			//7 = 3.3V, was 0x6 = 3.0V - works to change here
-  /* 6 = 3.0V for MCU, VCAP, but it influences the SW2 STANDBY voltage: down to 2.7V! */
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x33;
-  data[1]=0x6;			//but STANDBY mode is not entered - why not?
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x34;
-  data[1]=0x6;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-  data[0]=0x35;
-  data[1]=0xF;				//was 0xF - 0x1 to change to STANDBY voltage - does NOT work
-  /* ATT: if we set this to 0x1: on STANDBY the SW2 is just 2.0V - USB-C UART dead, but core still running
-    * the SW1, VCAP, MCU digital voltage goes to 2.1V
-    * WHY?
-    */
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-#if NOT_EFFECTIVE_DUE_TO_OTP
-    // SW3 to 3.3V (SW3_VOLT) !!! does not seem to have effect
-    // I2C pull-ups remain on 3.1V
-    /* Reason: SW3 gets all the parameters only from OTP, not via register write,
-      * so, we cannot change: it remains on SW3_VOLT as 0xD = 3.1V (all voltages use the same parameter)
-      * it looks like this voltage we see on I2C pull-ups (measure SDA or SCL voltage)
-      * SW3 does not have DVFS! (no difference RUN, STANDBY, SLEEP - all the same */
-      */
-    data[0]=0x3E;
-    data[1]=0xF;
-    HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-    data[0]=0x3F;
-    data[1]=0xF;
-    HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-    data[0]=0x40;
-    data[1]=0xF;
-    HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-
-    data[0]=0x41;
-    data[1]=0xF;
-    HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-#endif
-
-#if 1
-  for (int i = 0; i < 100000; i++)
-    __NOP();
-  data[0]=0x50;
-  data[1]=0xF;
-  HAL_I2C_Master_Transmit(&hi2c1, 0x08 << 1, data, sizeof(data), 100);
-#endif
-
-  /* Remark:
-    * it looks like: we can write the register again after done once already
-    * on power-up, but no effects.
-    * We need a power cycle of the board to make changes done here effective!
-    */
-
-  return 0;		//OK
-}
 /* USER CODE END 0 */
 
 /**
@@ -243,32 +78,15 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-  GPIO_InitTypeDef GPIO_InitStruct;
 
-	__HAL_RCC_GPIOJ_CLK_ENABLE();
-
-	HAL_GPIO_WritePin(GPIOJ, GPIO_PIN_0, GPIO_PIN_RESET);				//drive pin output low when enabled = RUN mode
-	GPIO_InitStruct.Pull = GPIO_NOPULL;
-	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-	GPIO_InitStruct.Pin = GPIO_PIN_0;
-	HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
-
-  /* Copy CM4 code from Flash to D2_SRAM3 memory*/
-  // first SRAM3 should be clocked from m7 and not with Domain 2
-  __HAL_RCC_D2SRAM3_CLK_ENABLE();
-  // memcpy((void *)D2_SRAM3_BASE,  &cm4_code_start, 0x6000);
-
-  #if defined (CM4_BOOT_RAM)
-    #pragma message "CM4 booting from RAM, set it up correctly"
-    /* Configure the boot address for CPU2 (Cortex-M4) */
-    HAL_SYSCFG_CM4BootAddConfig(SYSCFG_BOOT_ADDR0, D2_SRAM3_BASE);
+  // set the address of the Vector Table if M4 core is booting from RAM
+  #if defined (CM7_BOOT_RAM)
+    #pragma message "CM7 booting from RAM, set it up correctly"
+    /* change the pointer of the vector table to RAM */
+    SCB->VTOR = D2_SRAM3_BASE;
   #else
-    #pragma message "CM4 booting from FLASH, nothing to change"
+    #pragma message "CM7 booting from FLASH, nothing to change"
   #endif
-  // boot m4
-  HAL_RCCEx_EnableBootCore(RCC_BOOT_C2);
-
   /* USER CODE END 1 */
 /* USER CODE BEGIN Boot_Mode_Sequence_0 */
   int32_t timeout;
@@ -290,11 +108,21 @@ int main(void)
     SCB_EnableDCache();
   #endif
 
-  /* Wait until CPU2 boots and enters in sleep mode*/
-  for (uint32_t i = 0; i<1000000; i++)
-  {
-    __NOP();
-  }
+  /*HW semaphore Clock enable*/
+  __HAL_RCC_HSEM_CLK_ENABLE();
+  /* Activate HSEM notification for Cortex-M7*/
+  HAL_HSEM_ActivateNotification(__HAL_HSEM_SEMID_TO_MASK(HSEM_ID_0));
+  /*
+  Domain D1 goes to STOP mode (Cortex-M7 in deep-sleep) waiting for Cortex-M4 to
+  perform system initialization (system clock config, external memory configuration.. )
+  */
+  HAL_PWREx_ClearPendingEvent();
+  HAL_PWREx_EnterSTOPMode(PWR_MAINREGULATOR_ON, PWR_STOPENTRY_WFE, PWR_D1_DOMAIN);
+
+  /* Clear HSEM flag */
+  __HAL_HSEM_CLEAR_FLAG(__HAL_HSEM_SEMID_TO_MASK(HSEM_ID_0));
+  /* Deactivate HSEM notification for Cortex-M4*/
+  HAL_HSEM_DeactivateNotification(__HAL_HSEM_SEMID_TO_MASK(HSEM_ID_0));
 
 /* USER CODE END Boot_Mode_Sequence_1 */
   /* MCU Configuration--------------------------------------------------------*/
@@ -304,45 +132,10 @@ int main(void)
 
   /* USER CODE BEGIN Init */
 
-  /* Enable oscillator pin */
-  __HAL_RCC_GPIOH_CLK_ENABLE();
-  GPIO_InitTypeDef  gpio_osc_init_structure;
-  gpio_osc_init_structure.Pin = GPIO_PIN_1;
-  gpio_osc_init_structure.Mode = GPIO_MODE_OUTPUT_PP;
-  gpio_osc_init_structure.Pull = GPIO_PULLUP;
-  gpio_osc_init_structure.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOH, &gpio_osc_init_structure);
-  HAL_Delay(10);
-  HAL_GPIO_WritePin(GPIOH, GPIO_PIN_1, 1);
-
   /* USER CODE END Init */
 
-  /* Configure the system clock */
-  SystemClock_Config();
-
-  /* Configure the peripherals common clocks */
-  PeriphCommonClock_Config();
 /* USER CODE BEGIN Boot_Mode_Sequence_2 */
-/* When system initialization is finished, Cortex-M7 will release Cortex-M4 by means of
-HSEM notification */
-/*HW semaphore Clock enable*/
-__HAL_RCC_HSEM_CLK_ENABLE();
-/*Take HSEM */
-HAL_HSEM_FastTake(HSEM_ID_0);
-/*Release HSEM in order to notify the CPU2(CM4)*/
-HAL_HSEM_Release(HSEM_ID_0,0);
-/* wait until CPU2 wakes up from stop mode */
-timeout = 0xFFFF;
-while((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) && (timeout-- > 0));
-if ( timeout < 0 )
-{
-Error_Handler();
-}
-/* Wait until CPU2 fully wakes up from sleep mode */
-for (uint32_t i = 0; i<1000000; i++)
-{
-  __NOP();
-}
+
 /* USER CODE END Boot_Mode_Sequence_2 */
 
   /* USER CODE BEGIN SysInit */
@@ -355,10 +148,8 @@ for (uint32_t i = 0; i<1000000; i++)
   MX_SPI2_Init();
   MX_TIM3_Init();
   MX_SPI5_Init();
-  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
 
-  initPMIC();
   /* USER CODE END 2 */
 
   /* Infinite loop */
