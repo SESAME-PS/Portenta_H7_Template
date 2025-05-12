@@ -153,9 +153,13 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  HAL_Delay(1);
   MX_DMA_Init();
+  HAL_Delay(1);
   MX_FMC_Init();
+  HAL_Delay(10);
   MX_TIM2_Init();
+  HAL_Delay(1);
   /* USER CODE BEGIN 2 */
 
   // wait for perephirals to properly start
