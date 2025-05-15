@@ -108,6 +108,19 @@ LoopCopyITCMInit:
   b LoopCopyITCMInit
 DoneITCMInit:
 
+/* Copy rodata code from Flash to DTCM */
+  ldr r0, =_sdtcm_rodata     /* Destination address in DTCM */
+  ldr r1, =_edtcm_rodata     /* End of DTCM address */
+  ldr r2, =_sidtcm_rodata    /* Source address in Flash */
+  
+LoopCopyDTCMrodataInit:
+  cmp r0, r1          /* Check if we reached the end */
+  beq DoneDTCMrodataInit    /* Exit if done */
+  ldr r3, [r2], #4    /* Load from Flash, increment source */
+  str r3, [r0], #4    /* Store to DTCM, increment destination */
+  b LoopCopyDTCMrodataInit
+DoneDTCMrodataInit:
+
 /* Call static constructors */
     bl __libc_init_array
 /* Call the application's entry point.*/

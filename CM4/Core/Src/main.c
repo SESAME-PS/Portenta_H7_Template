@@ -81,7 +81,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-extern  const char * cm4_code_start; /* section containing CM4 Code */
+extern  const char * cm7_code_start; /* section containing CM4 Code */
 
 volatile uint32_t SD_card_detected;
 
@@ -287,17 +287,16 @@ int main(void)
 	GPIO_InitStruct.Pin = GPIO_PIN_0;
 	HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
 
-  /* Copy CM7 code from Flash to ITCM memory*/
-  // first SRAM3 should be clocked from m7 and not with Domain 2
-  __HAL_RCC_D2SRAM3_CLK_ENABLE();
-  // memcpy((void *)D2_SRAM3_BASE,  &cm4_code_start, 0x6000);
 
-  #if defined (CM7_BOOT_RAM)
-    #pragma message "CM7 booting from RAM, set it up correctly"
-    /* Configure the boot address for CPU1 (Cortex-M7) */
-    HAL_SYSCFG_CM7BootAddConfig(SYSCFG_BOOT_ADDR0, D2_SRAM3_BASE);
+
+  #if defined (CM7_BOOT_COMBINED_FLASH)
+    #pragma message "CM7 booting from Combined Flash with CM4, the linker script will set the address of the vector table and the startup code will copy the code as needed"
+    /* Configure the boot address for CPU1 (Cortex-M7) 
+     * from the CM7_FLASH portion in the CM4 binary loaded into its flas 
+     * CM7 will handle copying the code from the flash to its ITCM and DTCM as needed */
+    HAL_SYSCFG_CM7BootAddConfig(SYSCFG_BOOT_ADDR0, &cm7_code_start);
   #else
-    #pragma message "CM4 booting from FLASH, nothing to change"
+    #pragma message "CM7 booting from default location in FLASH, nothing to change"
   #endif
   // boot m7
   HAL_RCCEx_EnableBootCore(RCC_BOOT_C1);

@@ -25,7 +25,7 @@
 #include "application_commands.h"
 
 // Registers to be used by the system
-registers_t REGS __attribute__( ( section( ".dtcmram" ) ) );
+registers_t REGS;
 
 // Union used to read and write parameters as binary
 union Register

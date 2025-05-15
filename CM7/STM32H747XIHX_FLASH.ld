@@ -51,13 +51,13 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
   FLASH     (rx)  : ORIGIN = 0x08000000, LENGTH = 768K  /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
-  CM4_FLASH (rx)  : ORIGIN = 0x080C0000, LENGTH = 128K  /* The second to last 128Kbytes are used to stor CM4 program */
   USR_FLASH (rx)  : ORIGIN = 0x080E0000, LENGTH = 128K  /* The last 128k of the first 1024kB of flash is used to store user data */
   RAM       (xrw) : ORIGIN = 0x24000000, LENGTH = 32K  /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */
   RAM_ADC   (xrw) : ORIGIN = 0x10000000, LENGTH = 256K  /* This includes SRAM1 and SRAM2 (shared between cores) */
   /* RAM_D3    (xrw) : ORIGIN = 0x38000000, LENGTH = 64K   /* This is SRAM4 - Used by CM4*/
   DTCMRAM   (xrw) : ORIGIN = 0x20000000, LENGTH = 128K
-  ITCMRAM   (xrw) : ORIGIN = 0x00000000, LENGTH = 64K
+  ITCMRAM_ISR (xrw) : ORIGIN = 0x00000000, LENGTH = 1K    /* This is used for the interrupt vector table, to be copied by user*/
+  ITCMRAM     (xrw) : ORIGIN = 0x00000000 + 1K, LENGTH = 64K - 1K /* all the ramaining code goes here */
   SDRAM     (rw)  : ORIGIN = 0xC0000000, LENGTH = 8M     /* External SRAM attached to the controller on the PORTENTA H7 (shared between cores) */
 }
 
@@ -65,11 +65,14 @@ MEMORY
 SECTIONS
 {
   /* The startup code into "FLASH" Rom type memory */
+  _siisr_vector = LOADADDR(.isr_vector);
   .isr_vector :
   {
     . = ALIGN(4);
+    _sisr_vector = .;    /* create a global symbol at data start */
     KEEP(*(.isr_vector)) /* Startup code */
     . = ALIGN(4);
+    _eisr_vector = .;    /* define a global symbol at data end */
   } >FLASH
 
   /* User data section at the end of the flash to store parameters data etc. */
@@ -82,7 +85,17 @@ SECTIONS
     _user_flash_end = .;  /* create a global symbol at user_data end */
   } >USR_FLASH
 
-  /* use the 64K ITCM RAM for fast code execution */
+  /* Reset_Hanlder, ExitRun0Mode and SystemInit go into flash to be able to start when ITCM is empty */
+  .startup_code :
+  {
+    . = ALIGN(4);
+    *(.text.Reset_Handler)
+    *(.text.SystemInit)
+    *(.text.ExitRun0Mode)
+    . = ALIGN(4);
+  } >FLASH
+
+  /* use the 64K ITCM RAM for fast code execution of all remaining code */
   /* used by the startup to initialize data */
   _siitcm = LOADADDR(ITCM);
   ITCM : 
@@ -91,70 +104,7 @@ SECTIONS
     _sitcm = .;        		/* create a global symbol at data start */
     *(.itcmram)           /* define a location for funcitons to be placed in ITCMRAM */
     *(.itcmram*)
-    *(.text.memset)			  /* place string.h functions to ITCM */
-	  *(.text.memmove)
-	  *(.text.memcpy)
-	  *(.text.strcpy)
-	  *(.text.snprintf)
-    *(.text.sprintf)
-    *(.text.*printf*)
-    *(.text.*toa*)
-    
-    *(.text.*FreeRTOS*)   /* Place some FreeRTOS functions in ITCMRAM */
-    *(.text.*Queue*)
-    *(.text.*PortMalloc*)
-    *(.text.*PortFree*)
-    *(.text.*TimerCallback*)
 
-    *(.text.*Task)        /* place all FreeRTOS tasks in ITCMRAM */
-    *(.text.*Task*)
-    *(.text.*task*)
-    
-    *(.text.*Stats)       /* Place statistics funcitons in ITCMRAM */
-    
-    *(.text.SysTick_Handler)  /* Place sysTick Handler in ITCMRAM */
-    *(.text.*PCD*)        /* place PCD (USB) functions in ITCMRAM */
-    *(.text.*OTG_HS_IRQHandler*)        /* place HS-USB functions in ITCMRAM */
-    *(.text.*TIM*)        /* place TIMER functions in ITCMRAM */
-    *(.text.*IncTick*)    /* Tick function */
-    *(.text.*ullGetRunTimeCounterValue*)    /* run time counter function */
-
-    *(.text.ETH*)        /* place ETH functions in ITCMRAM */
-    *(.text.*SYSCFG*ETH*)        /* place ETH functions in ITCMRAM */
-    *(.text.*SYSCFG*Desc*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*MACC*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Clock*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*CLK*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*IRQ*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Transmit*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*IT*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Rx*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Tx*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*PHY*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Callback*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Callback*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ETH*Memory*)        /* place ETH functions in ITCMRAM */
-    *(.text.*ReturnEthernetFrame*)        /* place ETH functions in ITCMRAM */
-
-    *(.text.*TCP*)        /* Place all functions related to TCP in ITCMRAM */
-    *(.text.*UDP*)        /* Place all functions related to UDP in ITCMRAM */
-
-    *(.text.copy_ADC_sample)        /* Place all functions related to ADC in ITCMRAM */
-    *(.text.read_ADC)
-
-    *(.text.str_write)    /* Place some functions in ITCM */
-    *(.text.char_write)
-
-    *(.text.*_pi_*)       /* Place all PI controller related functions in ITCMRAM) */
-
-    . = ALIGN(4);
-    _eitcm = .;        		/* define a global symbol at data end */
-  } >ITCMRAM AT> FLASH
-
-  /* The program code and other data into "FLASH" Rom type memory */
-  .text :
-  {
-    . = ALIGN(4);
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
@@ -165,17 +115,37 @@ SECTIONS
     KEEP (*(.fini))
 
     . = ALIGN(4);
+    _eitcm = .;        		/* define a global symbol at data end */
+  } >ITCMRAM AT> FLASH
+
+  /* The program code and other data into "FLASH" Rom type memory */
+  .text :
+  {
+    . = ALIGN(4);
+    /* *(.text)           /* .text sections (code) */
+    /* *(.text*)          /* .text* sections (code) */
+    /* *(.glue_7)         /* glue arm to thumb code */
+    /* *(.glue_7t)        /* glue thumb to arm code */
+    /* *(.eh_frame)
+
+    /* KEEP (*(.init)) */
+    /* KEEP (*(.fini)) */
+
+    . = ALIGN(4);
     _etext = .;        /* define a global symbols at end of code */
   } >FLASH
 
-  /* Constant data into "FLASH" Rom type memory */
-  .rodata :
+  /* Constant data into "DTCM" Memory from FLASH type memory */
+  _sidtcm_rodata = LOADADDR(.dtcm_rodata);
+  .dtcm_rodata :
   {
     . = ALIGN(4);
+    _sdtcm_rodata = .;
     *(.rodata)         /* .rodata sections (constants, strings, etc.) */
     *(.rodata*)        /* .rodata* sections (constants, strings, etc.) */
     . = ALIGN(4);
-  } >FLASH
+    _edtcm_rodata = .;
+  } >DTCMRAM AT> FLASH
 
   .ARM.extab (READONLY) : /* The READONLY keyword is only supported in GCC11 and later, remove it if using GCC10 or earlier. */
   {
@@ -236,7 +206,7 @@ SECTIONS
 
     . = ALIGN(4);
     _edata = .;        /* define a global symbol at data end */
-  } >RAM AT> FLASH
+  } >DTCMRAM AT> FLASH
   
   .adc_data (NOLOAD):
   {
@@ -260,7 +230,7 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;         /* define a global symbol at bss end */
     __bss_end__ = _ebss;
-  } >RAM
+  } >DTCMRAM
 
   /* User_heap_stack section, used to check that there is enough "RAM" Ram  type memory left */
   ._user_heap_stack :
@@ -281,13 +251,6 @@ SECTIONS
     PROVIDE (  end = . );
     PROVIDE ( _end = . );
   } >DTCMRAM
-  
-  .cm4_code :
-  {
-  cm4_code_start = .;
-  KEEP(*(.cm4_code));
-  cm4_code_end = .;
-  } > CM4_FLASH
 
     /* External SDRAM */
   .sdram (NOLOAD):

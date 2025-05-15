@@ -25,9 +25,9 @@
 #define FW_VERSION                  0.1f
 
 /* Enable ICache and DCache */
-#define ENABLE_ICACHE               1
+#define ENABLE_ICACHE               0
 
-#define ENABLE_DCACHE               1
+#define ENABLE_DCACHE               0
 #if (ENABLE_DCACHE == 1)
     #define CONF_BOARD_ENABLE_CACHE
 #endif
@@ -50,7 +50,8 @@
 /* Enable allocating functions in ITCM */
 #define ALLOCATE_FUNCTIONS_IN_ITCM  1
 
-#if (ALLOCATE_FUNCTIONS_IN_ITCM == 1)
+// This is handled in the linker script for this project
+#if (ALLOCATE_FUNCTIONS_IN_ITCM == 0)
     #define ITCM_FUNCTION   __attribute__((section(".itcmram")))
 #else
     #define ITCM_FUNCTION

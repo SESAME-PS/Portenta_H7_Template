@@ -3,12 +3,16 @@ CM7/Debug/
 CM4/Debug/
 CM4/Debug_RAM/
 CM7/Debug_RAM/
+CM4/Debug_Combined/
+CM7/Debug_Combined/
 CM7/Optimized/
 CM4/Optimized/
 CM7/Release/
 CM4/Release/
 CM4/Release_RAM/
 CM7/Release_RAM/
+CM4/Release_Combined/
+CM7/Release_Combined/
 
 tags
 .ccls*

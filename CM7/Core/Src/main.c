@@ -23,6 +23,7 @@
 #include "spi.h"
 #include "tim.h"
 #include "gpio.h"
+#include <string.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -52,7 +53,10 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-extern  const char * cm4_code_start; /* section containing CM4 Code */
+extern  const char * cm7_code_start;  /* section containing CM7 Code */
+extern const uint32_t _siisr_vector; /* start of the vector table in flash */
+extern const uint32_t _sisr_vector;  /* start of isr vector in ITCM */
+extern const uint32_t _eisr_vector; /* end of the vector table in ITCM */
 
 unsigned char sdram_data[1000] __attribute__((section(".sdram")));
 /* USER CODE END PV */
@@ -80,20 +84,26 @@ int main(void)
   /* USER CODE BEGIN 1 */
 
   // set the address of the Vector Table if M4 core is booting from RAM
-  #if defined (CM7_BOOT_RAM)
-    #pragma message "CM7 booting from RAM, set it up correctly"
-    /* change the pointer of the vector table to RAM */
-    SCB->VTOR = D2_SRAM3_BASE;
+  #if defined (CM7_BOOT_COMBINED_FLASH)
+    #pragma message "CM7 booting from Combined Flash with CM4, the linker script will set the address of the vector table and the startup code will copy the code as needed"
   #else
-    #pragma message "CM7 booting from FLASH, nothing to change"
+    #pragma message "CM7 booting from default location in FLASH, nothing to change"
   #endif
+
+  // Move the vector table to ITCM memory
+  /* Copy CM7 isr vector table from Flash to ITCM memory for faster execution*/
+  uint32_t isr_vector_size = (uint32_t)&_eisr_vector - (uint32_t)&_siisr_vector;
+  memcpy(D1_ITCMRAM_BASE,  (void *)&_siisr_vector, isr_vector_size);
+  // memcpy(D1_ITCMRAM_BASE,  (void *)&cm7_code_start, 0x646);
+  SCB->VTOR = D1_ITCMRAM_BASE  ; /* Vector Table Relocation in Internal D1 ITCM-RAM */
   /* USER CODE END 1 */
 /* USER CODE BEGIN Boot_Mode_Sequence_0 */
   int32_t timeout;
 /* USER CODE END Boot_Mode_Sequence_0 */
 
   /* MPU Configuration--------------------------------------------------------*/
-  MPU_Config();
+  // TODO: Move MPU config to CM4
+  // MPU_Config();
 
 /* USER CODE BEGIN Boot_Mode_Sequence_1 */
   

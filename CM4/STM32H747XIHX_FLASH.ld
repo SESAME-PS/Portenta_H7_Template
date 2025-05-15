@@ -44,7 +44,8 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 /* Specify the memory areas */
 MEMORY
 {
-  FLASH     (rx)  : ORIGIN = 0x08100000, LENGTH = 1024K - 128K  /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
+  FLASH     (rx)  : ORIGIN = 0x08100000, LENGTH = 1024K - 256K  /* Memory is divided. Actual start is 0x08000000 and actual length is 2048K */
+  CM7_FLASH (rx)  : ORIGIN = 0x081C0000, LENGTH = 128K          /* The second to last 128Kbytes are used to store CM7 program */
   USR_FLASH (rx)  : ORIGIN = 0x080E0000, LENGTH = 128K          /* The last 128k of flash bank1 is used to store system data */
   RAM       (xrw) : ORIGIN = 0x24008000, LENGTH = 480K          /* Memory is divided. Actual start is 0x24000000 and actual length is 512K (AXI RAM) */ 
   RAM_S3    (xrw) : ORIGIN = 0x30040000, LENGTH = 32K           /* This includes SRAM3 */
@@ -199,6 +200,13 @@ SECTIONS
     KEEP (*(.sdram*))
     PROVIDE_HIDDEN (__sdram_end = .);
   } >SDRAM
+
+  .cm7_code :
+  {
+  cm7_code_start = .;
+  KEEP(*(.cm7_code));
+  cm7_code_end = .;
+  } > CM7_FLASH
 
   /* Remove information from the standard libraries */
   /DISCARD/ :
